@@ -3,10 +3,10 @@
   <h1>crDroid v6.27</h1>
   <p><strong>Samsung Galaxy J3 (2016) — SM-J320H (<code>j3x3g</code>)</strong></p>
 
-  <p>
-    <img src="https://img.shields.io/badge/Android-10-43A047?style=for-the-badge&logo=android&logoColor=white" alt="Android 10" />
-    <img src="https://img.shields.io/badge/Kernel-Linux_3.10.65-43A047?style=for-the-badge&logo=linux&logoColor=white" alt="Linux 3.10.65" />
-  </p>
+<p>
+  <img src="https://img.shields.io/badge/Android-10-43A047?style=for-the-badge&logo=android&logoColor=white" alt="Android 10" />
+  <img src="https://img.shields.io/badge/Kernel-Linux_3.10.65-43A047?style=for-the-badge&logo=linux&logoColor=white" alt="Linux 3.10.65" />
+</p>
 </div>
 
 ---
