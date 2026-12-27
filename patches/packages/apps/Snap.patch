@@ -1,0 +1,115 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 2534911..8a3aadb 100755
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -185,7 +185,9 @@
+             android:label="@string/quick_reader_name"
+             android:theme="@style/AppTheme" />
+ 
+-        <receiver android:name="com.android.camera.DisableCameraReceiver">
++        <!-- J3X3G_FAZ5_27: j3x3g has both rear & front cameras; skip BOOT_COMPLETED camera probe to save boot CPU & 8MB idle camera.provider RAM -->
++        <receiver android:name="com.android.camera.DisableCameraReceiver"
++            android:enabled="false">
+             <intent-filter>
+                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+             </intent-filter>
+diff --git a/res/layout/video_module.xml b/res/layout/video_module.xml
+index 0d8c4cb..2d829f0 100755
+--- a/res/layout/video_module.xml
++++ b/res/layout/video_module.xml
+@@ -70,8 +70,8 @@
+             <com.android.camera.PauseButton android:id="@+id/video_pause"
+                 android:layout_height="wrap_content"
+                 android:layout_width="wrap_content"
+-                android:layout_marginLeft="50dp"
+-                android:padding="38dp"
++                android:layout_marginLeft="16dp"
++                android:padding="16dp"
+                 android:src="@drawable/btn_pause_recording"/>
+             <include layout="@layout/viewfinder_labels_video"
+                 android:id="@+id/labels" />
+diff --git a/src/com/android/camera/PhotoMenu.java b/src/com/android/camera/PhotoMenu.java
+index 4f6c886..84d2f88 100644
+--- a/src/com/android/camera/PhotoMenu.java
++++ b/src/com/android/camera/PhotoMenu.java
+@@ -854,8 +854,12 @@ public class PhotoMenu extends MenuController
+                 int iconListLength = ((IconListPreference) pref).getLargeIconIds().length;
+                 ((ImageView) v).setImageResource(
+                         ((IconListPreference) pref).getLargeIconIds()[index % iconListLength]);
+-                if (prefKey.equals(CameraSettings.KEY_CAMERA_ID))
++                if (prefKey.equals(CameraSettings.KEY_CAMERA_ID)) {
+                     mListener.onCameraPickerClicked(index);
++                    reloadPreference(pref);
++                    // J3X3G_FAZ5_48: Camera switch already reloads parameters & preview.
++                    return;
++                }
+                 reloadPreference(pref);
+                 onSettingChanged(pref);
+             }
+diff --git a/src/com/android/camera/VideoMenu.java b/src/com/android/camera/VideoMenu.java
+index 6baa71c..ccc4fb2 100644
+--- a/src/com/android/camera/VideoMenu.java
++++ b/src/com/android/camera/VideoMenu.java
+@@ -512,8 +512,13 @@ public class VideoMenu extends MenuController
+                 int iconListLength = ((IconListPreference) pref).getLargeIconIds().length;
+                 ((ImageView) v).setImageResource(
+                         ((IconListPreference) pref).getLargeIconIds()[index % iconListLength]);
+-                if (prefKey.equals(CameraSettings.KEY_CAMERA_ID))
++                if (prefKey.equals(CameraSettings.KEY_CAMERA_ID)) {
+                     mListener.onCameraPickerClicked(index);
++                    reloadPreference(pref);
++                    // J3X3G_FAZ5_48: switchCamera() already opened & started preview on the new
++                    // camera; avoid redundant onSettingChanged -> stopPreview/startPreview ANR.
++                    return;
++                }
+                 reloadPreference(pref);
+                 onSettingChanged(pref);
+             }
+diff --git a/src/com/android/camera/VideoModule.java b/src/com/android/camera/VideoModule.java
+index a1c5cfb..6066cac 100644
+--- a/src/com/android/camera/VideoModule.java
++++ b/src/com/android/camera/VideoModule.java
+@@ -3068,6 +3068,10 @@ public class VideoModule implements CameraModule,
+ 
+     @Override
+     public void onSharedPreferenceChanged(ListPreference pref) {
++        if (pref != null && CameraSettings.KEY_CAMERA_ID.equals(pref.getKey())) {
++            // J3X3G_FAZ5_48: Camera switching is handled directly by onCameraPickerClicked()
++            return;
++        }
+         if (pref != null && CameraSettings.KEY_VIDEO_QUALITY.equals(pref.getKey())
+             && !PERSIST_4K_NO_LIMIT) {
+             String videoQuality = pref.getValue();
+diff --git a/src/com/android/camera/VideoUI.java b/src/com/android/camera/VideoUI.java
+index beb623e..a4f7e7d 100755
+--- a/src/com/android/camera/VideoUI.java
++++ b/src/com/android/camera/VideoUI.java
+@@ -982,13 +982,26 @@ public class VideoUI implements PieRenderer.PieListener,
+             mShutterButton.setImageResource(R.drawable.shutter_button_video_stop);
+             hideSwitcher();
+             mRecordingTimeView.setText("");
+-            ((ViewGroup)mRootView).addView(mRecordingTimeRect);
++            // J3X3G_FAZ5_SNAP_STOP_ZORDER_FIX: insert recording overlay below mCameraControls so Stop shutter stays on top
++            ViewGroup root = (ViewGroup) mRootView;
++            if (mRecordingTimeRect != null && mRecordingTimeRect.getParent() == null) {
++                int controlsIdx = (mCameraControls != null) ? root.indexOfChild(mCameraControls) : -1;
++                if (controlsIdx >= 0) {
++                    root.addView(mRecordingTimeRect, controlsIdx);
++                } else {
++                    root.addView(mRecordingTimeRect);
++                }
++            }
++            mShutterButton.setEnabled(true);
++            mShutterButton.enableTouch(true);
+         } else {
+             mShutterButton.setImageResource(R.drawable.btn_new_shutter_video);
+             if (!mController.isVideoCaptureIntent()) {
+                 showSwitcher();
+             }
+-            ((ViewGroup)mRootView).removeView(mRecordingTimeRect);
++            if (mRecordingTimeRect != null && mRecordingTimeRect.getParent() != null) {
++                ((ViewGroup) mRecordingTimeRect.getParent()).removeView(mRecordingTimeRect);
++            }
+         }
+     }
+ 

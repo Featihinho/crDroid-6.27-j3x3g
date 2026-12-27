@@ -1,0 +1,111 @@
+diff --git a/suspend/1.0/default/SystemSuspend.cpp b/suspend/1.0/default/SystemSuspend.cpp
+index 8eb91e5..8e99693 100644
+--- a/suspend/1.0/default/SystemSuspend.cpp
++++ b/suspend/1.0/default/SystemSuspend.cpp
+@@ -27,6 +27,7 @@
+ #include <sys/types.h>
+ 
+ #include <fcntl.h>
++#include <unistd.h>
+ #include <ctime>
+ #include <string>
+ #include <thread>
+@@ -42,6 +43,10 @@ namespace suspend {
+ namespace V1_0 {
+ 
+ static const char kSleepState[] = "mem";
++// J3X3G_EARLYSUSPEND_FIX
++static const char kWakeState[] = "on";
++static constexpr char kSysPowerWaitForFbSleep[] = "/sys/power/wait_for_fb_sleep";
++static constexpr char kPowerManagerSuspendLockout[] = "PowerManager.SuspendLockout";
+ // TODO(b/128923994): we only need /sys/power/wake_[un]lock to export debugging info via
+ // /sys/kernel/debug/wakeup_sources.
+ static constexpr char kSysPowerWakeLock[] = "/sys/power/wake_lock";
+@@ -105,8 +110,14 @@ SystemSuspend::SystemSuspend(unique_fd wakeupCountFd, unique_fd stateFd, size_t
+       mControlService(controlService),
+       mUseSuspendCounter(useSuspendCounter),
+       mWakeLockFd(-1),
+-      mWakeUnlockFd(-1) {
++      mWakeUnlockFd(-1),
++      mUseEarlySuspend(access(kSysPowerWaitForFbSleep, F_OK) == 0),
++      mAutosuspendEnabled(false),
++      mSuspendLockoutHeld(false) {
+     mControlService->setSuspendService(this);
++    if (mUseEarlySuspend) {
++        LOG(INFO) << "J3X3G_EARLYSUSPEND_FIX: legacy CONFIG_EARLYSUSPEND detected";
++    }
+ 
+     if (!mUseSuspendCounter) {
+         mWakeLockFd.reset(TEMP_FAILURE_RETRY(open(kSysPowerWakeLock, O_CLOEXEC | O_RDWR)));
+@@ -121,6 +132,24 @@ SystemSuspend::SystemSuspend(unique_fd wakeupCountFd, unique_fd stateFd, size_t
+ }
+ 
+ bool SystemSuspend::enableAutosuspend() {
++    if (mUseEarlySuspend) {
++        auto l = std::lock_guard(mCounterLock);
++        if (mAutosuspendEnabled) {
++            LOG(ERROR) << "Autosuspend already started.";
++            return false;
++        }
++        mAutosuspendEnabled = true;
++        if (!mSuspendLockoutHeld) {
++            if (!WriteStringToFd(kSleepState, mStateFd)) {
++                PLOG(ERROR) << "early_suspend: error writing 'mem' to /sys/power/state";
++            } else {
++                LOG(INFO) << "early_suspend: wrote 'mem' to /sys/power/state";
++            }
++        }
++        LOG(INFO) << "early_suspend automatic system suspend enabled";
++        return true;
++    }
++
+     static bool initialized = false;
+     if (initialized) {
+         LOG(ERROR) << "Autosuspend already started.";
+@@ -202,6 +231,14 @@ void SystemSuspend::incSuspendCounter(const string& name) {
+             PLOG(ERROR) << "error writing " << name << " to " << kSysPowerWakeLock;
+         }
+     }
++    if (mUseEarlySuspend && name == kPowerManagerSuspendLockout) {
++        mSuspendLockoutHeld = true;
++        if (!WriteStringToFd(kWakeState, mStateFd)) {
++            PLOG(ERROR) << "early_suspend: error writing 'on' to /sys/power/state";
++        } else {
++            LOG(INFO) << "early_suspend: wrote 'on' to /sys/power/state";
++        }
++    }
+ }
+ 
+ void SystemSuspend::decSuspendCounter(const string& name) {
+@@ -215,6 +252,16 @@ void SystemSuspend::decSuspendCounter(const string& name) {
+             PLOG(ERROR) << "error writing " << name << " to " << kSysPowerWakeUnlock;
+         }
+     }
++    if (mUseEarlySuspend && name == kPowerManagerSuspendLockout) {
++        mSuspendLockoutHeld = false;
++        if (mAutosuspendEnabled) {
++            if (!WriteStringToFd(kSleepState, mStateFd)) {
++                PLOG(ERROR) << "early_suspend: error writing 'mem' to /sys/power/state";
++            } else {
++                LOG(INFO) << "early_suspend: wrote 'mem' to /sys/power/state";
++            }
++        }
++    }
+ }
+ 
+ void SystemSuspend::deleteWakeLockStatsEntry(WakeLockIdType id) {
+diff --git a/suspend/1.0/default/SystemSuspend.h b/suspend/1.0/default/SystemSuspend.h
+index ed19f2a..450d66d 100644
+--- a/suspend/1.0/default/SystemSuspend.h
++++ b/suspend/1.0/default/SystemSuspend.h
+@@ -115,6 +115,10 @@ class SystemSuspend : public ISystemSuspend {
+     bool mUseSuspendCounter;
+     unique_fd mWakeLockFd;
+     unique_fd mWakeUnlockFd;
++    // J3X3G_EARLYSUSPEND_FIX
++    bool mUseEarlySuspend;
++    bool mAutosuspendEnabled;
++    bool mSuspendLockoutHeld;
+ };
+ 
+ }  // namespace V1_0

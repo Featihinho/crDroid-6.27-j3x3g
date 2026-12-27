@@ -1,0 +1,757 @@
+diff --git a/res/values/cr_arrays.xml b/res/values/cr_arrays.xml
+index 96763b7..da0f128 100644
+--- a/res/values/cr_arrays.xml
++++ b/res/values/cr_arrays.xml
+@@ -24,7 +24,7 @@
+         <item>@string/quick_event_rom_intro_title2</item>
+         <item>@string/quick_event_rom_intro_title3</item>
+         <item>@string/quick_event_rom_intro_title4</item>
+-        <item>@string/quick_event_rom_intro_title5</item>
++        <item>@string/quick_event_rom_intro_title_reqo</item>
+         <item>@string/quick_event_rom_intro_title6</item>
+         <item>@string/quick_event_rom_intro_title7</item>
+     </string-array>
+diff --git a/res/values/cr_strings.xml b/res/values/cr_strings.xml
+index fd070dc..cee7d15 100644
+--- a/res/values/cr_strings.xml
++++ b/res/values/cr_strings.xml
+@@ -84,6 +84,7 @@
+     <string name="quick_event_rom_intro_title5">Say hi to us on Telegram</string>
+     <string name="quick_event_rom_intro_title6">Tap here to begin</string>
+     <string name="quick_event_rom_intro_title7">We love you 3000</string>
++    <string name="quick_event_rom_intro_title_reqo" translatable="false">Made by: ReQo</string>
+ 
+     <!-- QuickSpace: QuickEvent: Ambient Play -->
+     <string name="quick_event_ambient_now_playing">Now Playing</string>
+diff --git a/res/xml/default_workspace_4x5.xml b/res/xml/default_workspace_4x5.xml
+index ab6bf2b..8365192 100644
+--- a/res/xml/default_workspace_4x5.xml
++++ b/res/xml/default_workspace_4x5.xml
+@@ -19,55 +19,6 @@
+     <!-- Hotseat -->
+     <include launcher:workspace="@xml/dw_hotseat_5" />
+ 
+-    <!-- Google Folder -->
+-    <folder launcher:screen="0" launcher:x="0" launcher:y="-1" launcher:title="@string/google_title">
+-        <favorite
+-            launcher:packageName="com.google.android.googlequicksearchbox"
+-            launcher:className="com.google.android.googlequicksearchbox.SearchActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.gm"
+-            launcher:className="com.google.android.gm.ConversationListActivityGmail"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.maps"
+-            launcher:className="com.google.android.maps.MapsActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.youtube"
+-            launcher:className="com.google.android.youtube.app.honeycomb.Shell$HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.docs"
+-            launcher:className="com.google.android.apps.docs.app.NewMainProxyActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.youtube.music"
+-            launcher:className="com.google.android.apps.youtube.music.activities.MusicActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.videos"
+-            launcher:className="com.google.android.youtube.videos.EntryPoint"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.tachyon"
+-            launcher:className="com.google.android.apps.tachyon.MainActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.photos"
+-            launcher:className="com.google.android.apps.photos.home.HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.android.chrome"
+-            launcher:className="com.google.android.apps.chrome.Main" />
+-        <favorite
+-            launcher:packageName="com.google.android.calendar"
+-            launcher:className="com.android.calendar.AllInOneActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.plus"
+-            launcher:className="com.google.android.apps.plus.phone.HomeActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.play.games"
+-            launcher:className="com.google.android.gms.games.ui.destination.main.MainActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.books"
+-            launcher:className="com.google.android.apps.books.app.BooksActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.magazines"
+-            launcher:className="com.google.apps.dots.android.app.activity.CurrentsStartActivity" />
+-    </folder>
+-
+     <resolve
+         launcher:screen="0"
+         launcher:x="3"
+@@ -76,37 +27,4 @@
+         <favorite launcher:uri="market://details?id=com.android.launcher" />
+     </resolve>
+ 
+-    <!-- Screen 1 -->
+-    <appwidget
+-        launcher:packageName="com.crdroid.music"
+-        launcher:className="com.kabouzeid.gramophone.appwidgets.AppWidgetBig"
+-        launcher:screen="1"
+-        launcher:x="0"
+-        launcher:y="0"
+-        launcher:spanX="4"
+-        launcher:spanY="2" />
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="1"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;end" />
+-        <favorite launcher:uri="mailto:" />
+-    </resolve>
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="2"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end" />
+-        <favorite launcher:uri="#Intent;type=images/*;end" />
+-    </resolve>
+-
+-    <favorite
+-        launcher:packageName="com.android.settings"
+-        launcher:className="com.android.settings.Settings"
+-        launcher:screen="1"
+-        launcher:x="3"
+-        launcher:y="-1" />
+-
+ </favorites>
+diff --git a/res/xml/default_workspace_5x5.xml b/res/xml/default_workspace_5x5.xml
+index b7ea2ee..1a20214 100644
+--- a/res/xml/default_workspace_5x5.xml
++++ b/res/xml/default_workspace_5x5.xml
+@@ -19,55 +19,6 @@
+     <!-- Hotseat -->
+     <include launcher:workspace="@xml/dw_hotseat_5" />
+ 
+-    <!-- Google Folder -->
+-    <folder launcher:screen="0" launcher:x="0" launcher:y="-1" launcher:title="@string/google_title">
+-        <favorite
+-            launcher:packageName="com.google.android.googlequicksearchbox"
+-            launcher:className="com.google.android.googlequicksearchbox.SearchActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.gm"
+-            launcher:className="com.google.android.gm.ConversationListActivityGmail"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.maps"
+-            launcher:className="com.google.android.maps.MapsActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.youtube"
+-            launcher:className="com.google.android.youtube.app.honeycomb.Shell$HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.docs"
+-            launcher:className="com.google.android.apps.docs.app.NewMainProxyActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.youtube.music"
+-            launcher:className="com.google.android.apps.youtube.music.activities.MusicActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.videos"
+-            launcher:className="com.google.android.youtube.videos.EntryPoint"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.tachyon"
+-            launcher:className="com.google.android.apps.tachyon.MainActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.photos"
+-            launcher:className="com.google.android.apps.photos.home.HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.android.chrome"
+-            launcher:className="com.google.android.apps.chrome.Main" />
+-        <favorite
+-            launcher:packageName="com.google.android.calendar"
+-            launcher:className="com.android.calendar.AllInOneActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.plus"
+-            launcher:className="com.google.android.apps.plus.phone.HomeActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.play.games"
+-            launcher:className="com.google.android.gms.games.ui.destination.main.MainActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.books"
+-            launcher:className="com.google.android.apps.books.app.BooksActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.magazines"
+-            launcher:className="com.google.apps.dots.android.app.activity.CurrentsStartActivity" />
+-    </folder>
+-
+     <resolve
+         launcher:screen="0"
+         launcher:x="4"
+@@ -76,37 +27,4 @@
+         <favorite launcher:uri="market://details?id=com.android.launcher" />
+     </resolve>
+ 
+-    <!-- Screen 1 -->
+-    <appwidget
+-        launcher:packageName="com.crdroid.music"
+-        launcher:className="com.kabouzeid.gramophone.appwidgets.AppWidgetBig"
+-        launcher:screen="1"
+-        launcher:x="0"
+-        launcher:y="0"
+-        launcher:spanX="5"
+-        launcher:spanY="2" />
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="1"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;end" />
+-        <favorite launcher:uri="mailto:" />
+-    </resolve>
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="2"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end" />
+-        <favorite launcher:uri="#Intent;type=images/*;end" />
+-    </resolve>
+-
+-    <favorite
+-        launcher:packageName="com.android.settings"
+-        launcher:className="com.android.settings.Settings"
+-        launcher:screen="1"
+-        launcher:x="3"
+-        launcher:y="-1" />
+-
+ </favorites>
+diff --git a/res/xml/default_workspace_5x6.xml b/res/xml/default_workspace_5x6.xml
+index 2e5257c..47f76dd 100644
+--- a/res/xml/default_workspace_5x6.xml
++++ b/res/xml/default_workspace_5x6.xml
+@@ -19,55 +19,6 @@
+     <!-- Hotseat -->
+     <include launcher:workspace="@xml/dw_hotseat_6" />
+ 
+-    <!-- Google Folder -->
+-    <folder launcher:screen="0" launcher:x="0" launcher:y="-1" launcher:title="@string/google_title">
+-        <favorite
+-            launcher:packageName="com.google.android.googlequicksearchbox"
+-            launcher:className="com.google.android.googlequicksearchbox.SearchActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.gm"
+-            launcher:className="com.google.android.gm.ConversationListActivityGmail"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.maps"
+-            launcher:className="com.google.android.maps.MapsActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.youtube"
+-            launcher:className="com.google.android.youtube.app.honeycomb.Shell$HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.docs"
+-            launcher:className="com.google.android.apps.docs.app.NewMainProxyActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.youtube.music"
+-            launcher:className="com.google.android.apps.youtube.music.activities.MusicActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.videos"
+-            launcher:className="com.google.android.youtube.videos.EntryPoint"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.tachyon"
+-            launcher:className="com.google.android.apps.tachyon.MainActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.photos"
+-            launcher:className="com.google.android.apps.photos.home.HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.android.chrome"
+-            launcher:className="com.google.android.apps.chrome.Main" />
+-        <favorite
+-            launcher:packageName="com.google.android.calendar"
+-            launcher:className="com.android.calendar.AllInOneActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.plus"
+-            launcher:className="com.google.android.apps.plus.phone.HomeActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.play.games"
+-            launcher:className="com.google.android.gms.games.ui.destination.main.MainActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.books"
+-            launcher:className="com.google.android.apps.books.app.BooksActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.magazines"
+-            launcher:className="com.google.apps.dots.android.app.activity.CurrentsStartActivity" />
+-    </folder>
+-
+     <resolve
+         launcher:screen="0"
+         launcher:x="4"
+@@ -76,37 +27,4 @@
+         <favorite launcher:uri="market://details?id=com.android.launcher" />
+     </resolve>
+ 
+-    <!-- Screen 1 -->
+-    <appwidget
+-        launcher:packageName="com.crdroid.music"
+-        launcher:className="com.kabouzeid.gramophone.appwidgets.AppWidgetBig"
+-        launcher:screen="1"
+-        launcher:x="0"
+-        launcher:y="0"
+-        launcher:spanX="5"
+-        launcher:spanY="2" />
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="1"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;end" />
+-        <favorite launcher:uri="mailto:" />
+-    </resolve>
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="2"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end" />
+-        <favorite launcher:uri="#Intent;type=images/*;end" />
+-    </resolve>
+-
+-    <favorite
+-        launcher:packageName="com.android.settings"
+-        launcher:className="com.android.settings.Settings"
+-        launcher:screen="1"
+-        launcher:x="3"
+-        launcher:y="-1" />
+-
+ </favorites>
+diff --git a/res/xml/default_workspace_5x7.xml b/res/xml/default_workspace_5x7.xml
+index b7ea2ee..1a20214 100644
+--- a/res/xml/default_workspace_5x7.xml
++++ b/res/xml/default_workspace_5x7.xml
+@@ -19,55 +19,6 @@
+     <!-- Hotseat -->
+     <include launcher:workspace="@xml/dw_hotseat_5" />
+ 
+-    <!-- Google Folder -->
+-    <folder launcher:screen="0" launcher:x="0" launcher:y="-1" launcher:title="@string/google_title">
+-        <favorite
+-            launcher:packageName="com.google.android.googlequicksearchbox"
+-            launcher:className="com.google.android.googlequicksearchbox.SearchActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.gm"
+-            launcher:className="com.google.android.gm.ConversationListActivityGmail"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.maps"
+-            launcher:className="com.google.android.maps.MapsActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.youtube"
+-            launcher:className="com.google.android.youtube.app.honeycomb.Shell$HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.docs"
+-            launcher:className="com.google.android.apps.docs.app.NewMainProxyActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.youtube.music"
+-            launcher:className="com.google.android.apps.youtube.music.activities.MusicActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.videos"
+-            launcher:className="com.google.android.youtube.videos.EntryPoint"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.tachyon"
+-            launcher:className="com.google.android.apps.tachyon.MainActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.photos"
+-            launcher:className="com.google.android.apps.photos.home.HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.android.chrome"
+-            launcher:className="com.google.android.apps.chrome.Main" />
+-        <favorite
+-            launcher:packageName="com.google.android.calendar"
+-            launcher:className="com.android.calendar.AllInOneActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.plus"
+-            launcher:className="com.google.android.apps.plus.phone.HomeActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.play.games"
+-            launcher:className="com.google.android.gms.games.ui.destination.main.MainActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.books"
+-            launcher:className="com.google.android.apps.books.app.BooksActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.magazines"
+-            launcher:className="com.google.apps.dots.android.app.activity.CurrentsStartActivity" />
+-    </folder>
+-
+     <resolve
+         launcher:screen="0"
+         launcher:x="4"
+@@ -76,37 +27,4 @@
+         <favorite launcher:uri="market://details?id=com.android.launcher" />
+     </resolve>
+ 
+-    <!-- Screen 1 -->
+-    <appwidget
+-        launcher:packageName="com.crdroid.music"
+-        launcher:className="com.kabouzeid.gramophone.appwidgets.AppWidgetBig"
+-        launcher:screen="1"
+-        launcher:x="0"
+-        launcher:y="0"
+-        launcher:spanX="5"
+-        launcher:spanY="2" />
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="1"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;end" />
+-        <favorite launcher:uri="mailto:" />
+-    </resolve>
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="2"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end" />
+-        <favorite launcher:uri="#Intent;type=images/*;end" />
+-    </resolve>
+-
+-    <favorite
+-        launcher:packageName="com.android.settings"
+-        launcher:className="com.android.settings.Settings"
+-        launcher:screen="1"
+-        launcher:x="3"
+-        launcher:y="-1" />
+-
+ </favorites>
+diff --git a/res/xml/default_workspace_6x6.xml b/res/xml/default_workspace_6x6.xml
+index fa121a7..336728d 100644
+--- a/res/xml/default_workspace_6x6.xml
++++ b/res/xml/default_workspace_6x6.xml
+@@ -19,55 +19,6 @@
+     <!-- Hotseat -->
+     <include launcher:workspace="@xml/dw_hotseat_6" />
+ 
+-    <!-- Google Folder -->
+-    <folder launcher:screen="0" launcher:x="0" launcher:y="-1" launcher:title="@string/google_title">
+-        <favorite
+-            launcher:packageName="com.google.android.googlequicksearchbox"
+-            launcher:className="com.google.android.googlequicksearchbox.SearchActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.gm"
+-            launcher:className="com.google.android.gm.ConversationListActivityGmail"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.maps"
+-            launcher:className="com.google.android.maps.MapsActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.youtube"
+-            launcher:className="com.google.android.youtube.app.honeycomb.Shell$HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.docs"
+-            launcher:className="com.google.android.apps.docs.app.NewMainProxyActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.youtube.music"
+-            launcher:className="com.google.android.apps.youtube.music.activities.MusicActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.videos"
+-            launcher:className="com.google.android.youtube.videos.EntryPoint"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.tachyon"
+-            launcher:className="com.google.android.apps.tachyon.MainActivity"/>
+-        <favorite
+-            launcher:packageName="com.google.android.apps.photos"
+-            launcher:className="com.google.android.apps.photos.home.HomeActivity"/>
+-        <favorite
+-            launcher:packageName="com.android.chrome"
+-            launcher:className="com.google.android.apps.chrome.Main" />
+-        <favorite
+-            launcher:packageName="com.google.android.calendar"
+-            launcher:className="com.android.calendar.AllInOneActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.plus"
+-            launcher:className="com.google.android.apps.plus.phone.HomeActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.play.games"
+-            launcher:className="com.google.android.gms.games.ui.destination.main.MainActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.books"
+-            launcher:className="com.google.android.apps.books.app.BooksActivity" />
+-        <favorite
+-            launcher:packageName="com.google.android.apps.magazines"
+-            launcher:className="com.google.apps.dots.android.app.activity.CurrentsStartActivity" />
+-    </folder>
+-
+     <resolve
+         launcher:screen="0"
+         launcher:x="5"
+@@ -76,37 +27,4 @@
+         <favorite launcher:uri="market://details?id=com.android.launcher" />
+     </resolve>
+ 
+-    <!-- Screen 1 -->
+-    <appwidget
+-        launcher:packageName="com.crdroid.music"
+-        launcher:className="com.kabouzeid.gramophone.appwidgets.AppWidgetBig"
+-        launcher:screen="1"
+-        launcher:x="0"
+-        launcher:y="0"
+-        launcher:spanX="6"
+-        launcher:spanY="2" />
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="1"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;end" />
+-        <favorite launcher:uri="mailto:" />
+-    </resolve>
+-
+-    <resolve
+-        launcher:screen="1"
+-        launcher:x="2"
+-        launcher:y="-1" >
+-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end" />
+-        <favorite launcher:uri="#Intent;type=images/*;end" />
+-    </resolve>
+-
+-    <favorite
+-        launcher:packageName="com.android.settings"
+-        launcher:className="com.android.settings.Settings"
+-        launcher:screen="1"
+-        launcher:x="3"
+-        launcher:y="-1" />
+-
+ </favorites>
+diff --git a/res/xml/dw_hotseat_5.xml b/res/xml/dw_hotseat_5.xml
+index 56f67d0..f00fdc7 100644
+--- a/res/xml/dw_hotseat_5.xml
++++ b/res/xml/dw_hotseat_5.xml
+@@ -1,22 +1,8 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (C) 2015 The Android Open Source Project
+-
+-     Licensed under the Apache License, Version 2.0 (the "License");
+-     you may not use this file except in compliance with the License.
+-     You may obtain a copy of the License at
+-
+-          http://www.apache.org/licenses/LICENSE-2.0
+-
+-     Unless required by applicable law or agreed to in writing, software
+-     distributed under the License is distributed on an "AS IS" BASIS,
+-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-     See the License for the specific language governing permissions and
+-     limitations under the License.
+--->
+-
++<!-- J3X3G_FAZ5_28: Hotseat 5 fixed icons: Dialer, Messages, Contacts (replacing Music), Via Browser, Camera -->
+ <favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">
+     <!-- Hotseat (We use the screen as the position of the item in the hotseat) -->
+-    <!-- Dialer, Messaging, Music, Browser, Camera -->
++    <!-- Dialer, Messaging, Contacts, Browser, Camera -->
+     <resolve
+         launcher:container="-101"
+         launcher:screen="0"
+@@ -39,18 +25,28 @@
+         <favorite launcher:uri="mmsto:" />
+     </resolve>
+ 
+-    <favorite
++    <resolve
+         launcher:container="-101"
+         launcher:screen="2"
+         launcher:x="2"
+-        launcher:y="0"
+-        launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_MUSIC;end" />
++        launcher:y="0" >
++        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_CONTACTS;end" />
++        <favorite
++            launcher:packageName="com.google.android.contacts"
++            launcher:className="com.android.contacts.activities.PeopleActivity" />
++        <favorite
++            launcher:packageName="com.google.android.contacts"
++            launcher:className="com.google.android.apps.contacts.activities.PeopleActivity" />
++    </resolve>
+ 
+     <resolve
+         launcher:container="-101"
+         launcher:screen="3"
+         launcher:x="3"
+         launcher:y="0" >
++        <favorite
++            launcher:packageName="mark.via.gp"
++            launcher:className="mark.via.Shell" />
+         <favorite
+             launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_BROWSER;end" />
+         <favorite launcher:uri="http://www.example.com/" />
+@@ -70,9 +66,6 @@
+         <favorite
+             launcher:packageName="com.android.camera"
+             launcher:className="com.android.camera.Camera" />
+-        <favorite
+-            launcher:packageName="com.oneplus.camera"
+-            launcher:className="com.oneplus.camera.OPCameraActivity" />
+     </resolve>
+ 
+ </favorites>
+diff --git a/res/xml/home_screen_preferences.xml b/res/xml/home_screen_preferences.xml
+index 9d2e406..4923c8e 100644
+--- a/res/xml/home_screen_preferences.xml
++++ b/res/xml/home_screen_preferences.xml
+@@ -36,7 +36,7 @@
+         android:key="pref_enable_minus_one"
+         android:title="@string/google_feed_title"
+         android:summary="@string/google_feed_summary"
+-        android:defaultValue="true"
++        android:defaultValue="false"
+         android:persistent="true"/>
+ 
+     <SwitchPreference
+diff --git a/src/com/android/launcher3/lineage/LineageLauncherCallbacks.java b/src/com/android/launcher3/lineage/LineageLauncherCallbacks.java
+index b7e662b..08a6815 100644
+--- a/src/com/android/launcher3/lineage/LineageLauncherCallbacks.java
++++ b/src/com/android/launcher3/lineage/LineageLauncherCallbacks.java
+@@ -60,9 +60,15 @@ public class LineageLauncherCallbacks implements LauncherCallbacks,
+     @Override
+     public void onCreate(Bundle savedInstanceState) {
+         SharedPreferences prefs = Utilities.getPrefs(mLauncher);
+-        mOverlayCallbacks = new OverlayCallbackImpl(mLauncher);
+-        mLauncherClient = new LauncherClient(mLauncher, mOverlayCallbacks, getClientOptions(prefs));
+-        mOverlayCallbacks.setClient(mLauncherClient);
++        /* J3X3G_FAZ5_16B_NO_GSA_BIND_WHEN_DISABLED: do not instantiate LauncherClient
++         * when minus-one Google Feed is disabled; libGoogleFeed binds DrawerOverlayService
++         * with BIND_AUTO_CREATE|BIND_IMPORTANT even with ClientOptions(false,false,false),
++         * pinning ~38MB googlequicksearchbox:search in RAM. Enabling minus-one restarts Launcher3. */
++        if (prefs.getBoolean(KEY_ENABLE_MINUS_ONE, false)) {
++            mOverlayCallbacks = new OverlayCallbackImpl(mLauncher);
++            mLauncherClient = new LauncherClient(mLauncher, mOverlayCallbacks, getClientOptions(prefs));
++            mOverlayCallbacks.setClient(mLauncherClient);
++        }
+         prefs.registerOnSharedPreferenceChangeListener(this);
+ 
+         mLauncher.addOnDeviceProfileChangeListener(this);
+@@ -70,21 +76,30 @@ public class LineageLauncherCallbacks implements LauncherCallbacks,
+ 
+     @Override
+     public void onDetachedFromWindow() {
+-        mLauncherClient.onDetachedFromWindow();
++        if (mLauncherClient != null) {
++            mLauncherClient.onDetachedFromWindow();
++        }
+     }
+ 
+     @Override
+     public void onAttachedToWindow() {
+-        mLauncherClient.onAttachedToWindow();
++        if (mLauncherClient != null) {
++            mLauncherClient.onAttachedToWindow();
++        }
+     }
+ 
+     @Override
+     public void onHomeIntent(boolean internalStateHandled) {
+-        mLauncherClient.hideOverlay(mLauncher.isStarted() && !mLauncher.isForceInvisible());
++        if (mLauncherClient != null) {
++            mLauncherClient.hideOverlay(mLauncher.isStarted() && !mLauncher.isForceInvisible());
++        }
+     }
+ 
+     @Override
+     public void onResume() {
++        if (mLauncherClient == null) {
++            return;
++        }
+         Handler handler = mLauncher.getDragLayer().getHandler();
+         if (mDeferCallbacks) {
+             if (handler == null) {
+@@ -103,20 +118,23 @@ public class LineageLauncherCallbacks implements LauncherCallbacks,
+ 
+     @Override
+     public void onPause() {
+-        if (!mDeferCallbacks) {
++        if (mLauncherClient != null && !mDeferCallbacks) {
+             mLauncherClient.onPause();
+         }
+     }
+ 
+     @Override
+     public void onStart() {
+-        if (!mDeferCallbacks) {
++        if (mLauncherClient != null && !mDeferCallbacks) {
+             mLauncherClient.onStart();
+         }
+     }
+ 
+     @Override
+     public void onStop() {
++        if (mLauncherClient == null) {
++            return;
++        }
+         if (mDeferCallbacks) {
+             checkIfStillDeferred();
+         } else {
+@@ -126,11 +144,13 @@ public class LineageLauncherCallbacks implements LauncherCallbacks,
+ 
+     @Override
+     public void onDeviceProfileChanged(DeviceProfile dp) {
+-        mLauncherClient.reattachOverlay();
++        if (mLauncherClient != null) {
++            mLauncherClient.reattachOverlay();
++        }
+     }
+ 
+     private void checkIfStillDeferred() {
+-        if (!mDeferCallbacks) {
++        if (mLauncherClient == null || !mDeferCallbacks) {
+             return;
+         }
+         if (!mLauncher.hasBeenResumed() && mLauncher.isStarted()) {
+@@ -153,13 +173,15 @@ public class LineageLauncherCallbacks implements LauncherCallbacks,
+     }
+     @Override
+     public void onDestroy() {
+-        mLauncherClient.onDestroy();
++        if (mLauncherClient != null) {
++            mLauncherClient.onDestroy();
++        }
+         Utilities.getPrefs(mLauncher).unregisterOnSharedPreferenceChangeListener(this);
+     }
+ 
+     @Override
+     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
+-        if (KEY_ENABLE_MINUS_ONE.equals(key)) {
++        if (KEY_ENABLE_MINUS_ONE.equals(key) && mLauncherClient != null) {
+             mLauncherClient.setClientOptions(getClientOptions(prefs));
+         }
+     }
+@@ -175,7 +197,9 @@ public class LineageLauncherCallbacks implements LauncherCallbacks,
+ 
+     @Override
+     public void dump(String prefix, FileDescriptor fd, PrintWriter w, String[] args) {
+-        mLauncherClient.dump(prefix, w);
++        if (mLauncherClient != null) {
++            mLauncherClient.dump(prefix, w);
++        }
+     }
+ 
+     @Override
+@@ -195,10 +219,12 @@ public class LineageLauncherCallbacks implements LauncherCallbacks,
+     }
+ 
+     private LauncherClient.ClientOptions getClientOptions(SharedPreferences prefs) {
++        /* J3X3G_FAZ5_16_NO_IDLE_GSA_HOTWORD: disable hotword/prewarming (no DSP on SC8830)
++         * and default minus-one feed to off to avoid ~52MB idle GSA + VOICE_RECOGNITION CPU load. */
+         return new LauncherClient.ClientOptions(
+-                prefs.getBoolean(KEY_ENABLE_MINUS_ONE, true),
+-                true, /* enableHotword */
+-                true /* enablePrewarming */
++                prefs.getBoolean(KEY_ENABLE_MINUS_ONE, false),
++                false, /* enableHotword */
++                false /* enablePrewarming */
+         );
+     }
+ }
+diff --git a/src/com/android/launcher3/quickspace/QuickEventsController.java b/src/com/android/launcher3/quickspace/QuickEventsController.java
+index add3774..43018fe 100644
+--- a/src/com/android/launcher3/quickspace/QuickEventsController.java
++++ b/src/com/android/launcher3/quickspace/QuickEventsController.java
+@@ -111,7 +111,8 @@ public class QuickEventsController {
+         if (mIsFirstTimeDone) return;
+         mIsQuickEvent = true;
+         mEventTitle = mContext.getResources().getString(R.string.quick_event_rom_intro_welcome);
+-        mEventTitleSub = mContext.getResources().getStringArray(R.array.welcome_message_variants)[getLuckyNumber(0,6)];
++        String[] variants = mContext.getResources().getStringArray(R.array.welcome_message_variants);
++        mEventTitleSub = variants[getLuckyNumber(0, variants.length - 1)];
+         mEventSubIcon = R.drawable.ic_quickspace_crdroid;
+ 
+         mEventTitleSubAction = new OnClickListener() {

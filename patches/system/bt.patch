@@ -1,0 +1,24 @@
+diff --git a/device/src/controller.cc b/device/src/controller.cc
+index 6525c14..72038e1 100644
+--- a/device/src/controller.cc
++++ b/device/src/controller.cc
+@@ -184,8 +184,8 @@ static future_t* start_up(void) {
+   }
+ 
+   // read BLE offload features support from controller
+-  response = AWAIT_COMMAND(packet_factory->make_ble_read_offload_features_support());
+-  packet_parser->parse_ble_read_offload_features_response(response, &ble_offload_features_supported);
++  // J3X3G_MARLIN_BT_FIX: Spreadtrum SC2331 Marlin does not answer AOSP BLE offload VSC
++  ble_offload_features_supported = false;
+ #if (SC_MODE_INCLUDED == TRUE)
+   if(ble_offload_features_supported) {
+     secure_connections_supported =
+@@ -282,7 +282,7 @@ static future_t* start_up(void) {
+   }
+ 
+   if (!HCI_READ_ENCR_KEY_SIZE_SUPPORTED(supported_commands)) {
+-    LOG(FATAL) << " Controller must support Read Encryption Key Size command";
++    LOG(WARNING) << " Controller must support Read Encryption Key Size command";
+   }
+ 
+   readable = true;

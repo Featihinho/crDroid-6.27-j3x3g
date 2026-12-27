@@ -1,0 +1,113 @@
+diff --git a/cmds/servicemanager/service_manager.c b/cmds/servicemanager/service_manager.c
+index ec3fac5..8448862 100644
+--- a/cmds/servicemanager/service_manager.c
++++ b/cmds/servicemanager/service_manager.c
+@@ -78,7 +78,11 @@ static bool check_mac_perms(pid_t spid, const char* sid, uid_t uid, const char *
+     ad.name = name;
+ 
+     if (sid == NULL) {
+-        android_errorWriteLog(0x534e4554, "121035042");
++        static bool logged_121035042 = false;
++        if (!logged_121035042) {
++            logged_121035042 = true;
++            android_errorWriteLog(0x534e4554, "121035042");
++        }
+     }
+ 
+     int result = selinux_check_access(sid ? sid : lookup_sid, tctx, class, perm, (void *) &ad);
+diff --git a/headers/media_plugin/media/openmax/OMX_IVCommon.h b/headers/media_plugin/media/openmax/OMX_IVCommon.h
+index f83114b..dd0d9fa 100644
+--- a/headers/media_plugin/media/openmax/OMX_IVCommon.h
++++ b/headers/media_plugin/media/openmax/OMX_IVCommon.h
+@@ -178,6 +178,7 @@ typedef enum OMX_COLOR_FORMATTYPE {
+     OMX_QCOM_COLOR_FormatYUV420PackedSemiPlanar64x32Tile2m8ka = 0x7FA30C03,
+     OMX_SEC_COLOR_FormatNV12Tiled = 0x7FC00002,
+     OMX_QCOM_COLOR_FormatYUV420PackedSemiPlanar32m = 0x7FA30C04,
++    OMX_SPRD_COLOR_FormatYVU420SemiPlanar = 0x7FD00001,
+     OMX_COLOR_FormatMax = 0x7FFFFFFF
+ } OMX_COLOR_FORMATTYPE;
+ 
+diff --git a/libs/renderengine/gl/GLESRenderEngine.cpp b/libs/renderengine/gl/GLESRenderEngine.cpp
+index 2b83a28..627bc17 100644
+--- a/libs/renderengine/gl/GLESRenderEngine.cpp
++++ b/libs/renderengine/gl/GLESRenderEngine.cpp
+@@ -229,21 +229,25 @@ static status_t selectEGLConfig(EGLDisplay display, EGLint format, EGLint render
+ 
+ std::unique_ptr<GLESRenderEngine> GLESRenderEngine::create(int hwcFormat, uint32_t featureFlags,
+                                                            uint32_t imageCacheSize) {
++    ALOGI("J3X3G_RE: enter GLESRenderEngine::create()");
+     // initialize EGL for the default display
+     EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
++    ALOGI("J3X3G_RE: eglGetDisplay -> %p (err=0x%x)", display, eglGetError());
+     if (!eglInitialize(display, nullptr, nullptr)) {
+         LOG_ALWAYS_FATAL("failed to initialize EGL");
+     }
+ 
+     GLExtensions& extensions = GLExtensions::getInstance();
+-    extensions.initWithEGLStrings(eglQueryStringImplementationANDROID(display, EGL_VERSION),
+-                                  eglQueryStringImplementationANDROID(display, EGL_EXTENSIONS));
++    extensions.initWithEGLStrings(([&]() -> const char* { const char* s = eglQueryStringImplementationANDROID(display, EGL_VERSION);
++    ALOGI("J3X3G_RE: initWithEGLStrings done (hasNoConfig=%d, hasProtected=%d)", extensions.hasNoConfigContext(), extensions.hasProtectedContent()); if (!s) s = eglQueryString(display, EGL_VERSION); ALOGI("J3X3G_RE: EGL_VERSION=%s (err=0x%x)", s ? s : "(null)", eglGetError()); return s ? s : ""; })(),
++                                  ([&]() -> const char* { const char* s = eglQueryStringImplementationANDROID(display, EGL_EXTENSIONS); if (!s) s = eglQueryString(display, EGL_EXTENSIONS); ALOGI("J3X3G_RE: EGL_EXTENSIONS=%.80s (err=0x%x)", s ? s : "(null)", eglGetError()); return s ? s : ""; })());
+ 
+     // The code assumes that ES2 or later is available if this extension is
+     // supported.
+     EGLConfig config = EGL_NO_CONFIG;
+     if (!extensions.hasNoConfigContext()) {
+         config = chooseEglConfig(display, hwcFormat, /*logConfig*/ true);
++    ALOGI("J3X3G_RE: chooseEglConfig done (err=0x%x)", eglGetError());
+     }
+ 
+     bool useContextPriority = extensions.hasContextPriority() &&
+@@ -256,8 +260,10 @@ std::unique_ptr<GLESRenderEngine> GLESRenderEngine::create(int hwcFormat, uint32
+         ALOGE_IF(protectedContext == EGL_NO_CONTEXT, "Can't create protected context");
+     }
+ 
++    ALOGI("J3X3G_RE: calling createEglContext");
+     EGLContext ctxt = createEglContext(display, config, protectedContext, useContextPriority,
+                                        Protection::UNPROTECTED);
++    ALOGI("J3X3G_RE: createEglContext done (err=0x%x)", eglGetError());
+ 
+     // if can't create a GL context, we can only abort.
+     LOG_ALWAYS_FATAL_IF(ctxt == EGL_NO_CONTEXT, "EGLContext creation failed");
+@@ -269,6 +275,7 @@ std::unique_ptr<GLESRenderEngine> GLESRenderEngine::create(int hwcFormat, uint32
+     }
+     EGLBoolean success = eglMakeCurrent(display, dummy, dummy, ctxt);
+     LOG_ALWAYS_FATAL_IF(!success, "can't make dummy pbuffer current");
++    ALOGI("J3X3G_RE: querying GL strings (vendor=%p renderer=%p version=%p ext=%p)", glGetString(GL_VENDOR), glGetString(GL_RENDERER), glGetString(GL_VERSION), glGetString(GL_EXTENSIONS));
+     extensions.initWithGLStrings(glGetString(GL_VENDOR), glGetString(GL_RENDERER),
+                                  glGetString(GL_VERSION), glGetString(GL_EXTENSIONS));
+ 
+diff --git a/libs/renderengine/gl/GLExtensions.cpp b/libs/renderengine/gl/GLExtensions.cpp
+index 2924b0e..4a2ab91 100644
+--- a/libs/renderengine/gl/GLExtensions.cpp
++++ b/libs/renderengine/gl/GLExtensions.cpp
+@@ -34,6 +34,7 @@ namespace {
+ class ExtensionSet {
+ public:
+     ExtensionSet(const char* extensions) {
++        if (!extensions) { return; }
+         char const* curr = extensions;
+         char const* head = curr;
+         do {
+@@ -56,6 +57,11 @@ private:
+ 
+ void GLExtensions::initWithGLStrings(GLubyte const* vendor, GLubyte const* renderer,
+                                      GLubyte const* version, GLubyte const* extensions) {
++    static const GLubyte kEmptyGlStr[] = "";
++    if (!vendor) vendor = kEmptyGlStr;
++    if (!renderer) renderer = kEmptyGlStr;
++    if (!version) version = kEmptyGlStr;
++    if (!extensions) extensions = kEmptyGlStr;
+     mVendor = (char const*)vendor;
+     mRenderer = (char const*)renderer;
+     mVersion = (char const*)version;
+@@ -84,6 +90,8 @@ char const* GLExtensions::getExtensions() const {
+ }
+ 
+ void GLExtensions::initWithEGLStrings(char const* eglVersion, char const* eglExtensions) {
++    if (!eglVersion) eglVersion = "";
++    if (!eglExtensions) eglExtensions = "";
+     mEGLVersion = eglVersion;
+     mEGLExtensions = eglExtensions;
+ 

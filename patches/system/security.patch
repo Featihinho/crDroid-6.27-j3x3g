@@ -1,0 +1,17 @@
+diff --git a/keystore/permissions.cpp b/keystore/permissions.cpp
+index 05454cb..c7c19cf 100644
+--- a/keystore/permissions.cpp
++++ b/keystore/permissions.cpp
+@@ -183,7 +183,11 @@ bool has_permission(uid_t uid, perm_t perm, pid_t spid, const char* sid) {
+     }
+ 
+     if (sid == nullptr) {
+-        android_errorWriteLog(0x534e4554, "121035042");
++        static bool logged_121035042 = false;
++        if (!logged_121035042) {
++            logged_121035042 = true;
++            android_errorWriteLog(0x534e4554, "121035042");
++        }
+     }
+ 
+     for (size_t i = 0; i < sizeof(user_perms) / sizeof(user_perms[0]); i++) {

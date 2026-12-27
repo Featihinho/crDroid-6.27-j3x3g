@@ -1,0 +1,277 @@
+diff --git a/adb/daemon/usb_legacy.cpp b/adb/daemon/usb_legacy.cpp
+index fe80e7d..795bfdb 100644
+--- a/adb/daemon/usb_legacy.cpp
++++ b/adb/daemon/usb_legacy.cpp
+@@ -122,13 +122,18 @@ static void usb_legacy_ffs_open_thread(usb_handle* usb) {
+     abort();
+ }
+ 
++static constexpr size_t kLegacyFfsAlignedSize = 4096;
++alignas(64) static char g_ffs_read_buf[kLegacyFfsAlignedSize];
++static size_t g_ffs_read_off = 0;
++static size_t g_ffs_read_len = 0;
++
+ static int usb_ffs_write(usb_handle* h, const void* data, int len) {
+     D("about to write (fd=%d, len=%d)", h->bulk_in.get(), len);
+ 
+     const char* buf = static_cast<const char*>(data);
+     int orig_len = len;
+     while (len > 0) {
+-        int write_len = std::min(USB_FFS_BULK_SIZE, len);
++        int write_len = std::min(static_cast<int>(kLegacyFfsAlignedSize), len);
+         int n = adb_write(h->bulk_in, buf, write_len);
+         if (n < 0) {
+             D("ERROR: fd = %d, n = %d: %s", h->bulk_in.get(), n, strerror(errno));
+@@ -149,21 +154,29 @@ static int usb_ffs_read(usb_handle* h, void* data, int len, bool allow_partial)
+     int orig_len = len;
+     unsigned count = 0;
+     while (len > 0) {
+-        int read_len = std::min(USB_FFS_BULK_SIZE, len);
+-        int n = adb_read(h->bulk_out, buf, read_len);
+-        if (n < 0) {
+-            D("ERROR: fd = %d, n = %d: %s", h->bulk_out.get(), n, strerror(errno));
+-            return -1;
++        int last_n = static_cast<int>(kLegacyFfsAlignedSize);
++        if (g_ffs_read_off >= g_ffs_read_len) {
++            last_n = adb_read(h->bulk_out, g_ffs_read_buf, kLegacyFfsAlignedSize);
++            if (last_n <= 0) {
++                D("ERROR: fd = %d, n = %d: %s", h->bulk_out.get(), last_n, strerror(errno));
++                g_ffs_read_off = 0;
++                g_ffs_read_len = 0;
++                return -1;
++            }
++            g_ffs_read_off = 0;
++            g_ffs_read_len = static_cast<size_t>(last_n);
+         }
+-        buf += n;
+-        len -= n;
+-        count += n;
+ 
+-        // For fastbootd command such as "getvar all", len parameter is always set 64.
+-        // But what we read is actually less than 64.
+-        // For example, length 10 for "getvar all" command.
+-        // If we get less data than expected, this means there should be no more data.
+-        if (allow_partial && n < read_len) {
++        size_t avail = g_ffs_read_len - g_ffs_read_off;
++        size_t chunk = std::min(static_cast<size_t>(len), avail);
++        memcpy(buf, g_ffs_read_buf + g_ffs_read_off, chunk);
++        g_ffs_read_off += chunk;
++        buf += chunk;
++        len -= static_cast<int>(chunk);
++        count += static_cast<unsigned>(chunk);
++
++        if (allow_partial && g_ffs_read_off == g_ffs_read_len &&
++            last_n < static_cast<int>(kLegacyFfsAlignedSize)) {
+             orig_len = count;
+             break;
+         }
+@@ -265,6 +278,8 @@ static void usb_ffs_kick(usb_handle* h) {
+ static void usb_ffs_close(usb_handle* h) {
+     LOG(INFO) << "closing functionfs transport";
+ 
++    g_ffs_read_off = 0;
++    g_ffs_read_len = 0;
+     h->kicked = false;
+     h->bulk_out.reset();
+     h->bulk_in.reset();
+diff --git a/init/security.cpp b/init/security.cpp
+index a3494a2..83884c7 100644
+--- a/init/security.cpp
++++ b/init/security.cpp
+@@ -176,8 +176,8 @@ Result<Success> SetMmapRndBitsAction(const BuiltinArguments&) {
+     LOG(ERROR) << "Unknown architecture";
+ #endif
+ 
+-    LOG(FATAL) << "Unable to set adequate mmap entropy value!";
+-    return Error();
++    LOG(WARNING) << "Unable to set adequate mmap entropy value (legacy kernel), ignoring.";
++    return Success();
+ }
+ 
+ #define KPTR_RESTRICT_PATH "/proc/sys/kernel/kptr_restrict"
+@@ -191,8 +191,8 @@ Result<Success> SetKptrRestrictAction(const BuiltinArguments&) {
+     std::string path = KPTR_RESTRICT_PATH;
+ 
+     if (!SetHighestAvailableOptionValue(path, KPTR_RESTRICT_MINVALUE, KPTR_RESTRICT_MAXVALUE)) {
+-        LOG(FATAL) << "Unable to set adequate kptr_restrict value!";
+-        return Error();
++        LOG(WARNING) << "Unable to set adequate kptr_restrict value (legacy kernel), ignoring.";
++        return Success();
+     }
+     return Success();
+ }
+diff --git a/init/service.cpp b/init/service.cpp
+index 664fc9b..9bb2688 100644
+--- a/init/service.cpp
++++ b/init/service.cpp
+@@ -421,13 +421,14 @@ void Service::DumpState() const {
+ }
+ 
+ Result<Success> Service::ParseCapabilities(std::vector<std::string>&& args) {
+-    capabilities_ = 0;
+-
++    // J3X3G_INIT_CAP_FIX: kernel 3.10 lacks ambient caps; do not engage capabilities_=0
+     if (!CapAmbientSupported()) {
+         return Error()
+                << "capabilities requested but the kernel does not support ambient capabilities";
+     }
+ 
++    capabilities_ = 0;
++
+     unsigned int last_valid_cap = GetLastValidCap();
+     if (last_valid_cap >= capabilities_->size()) {
+         LOG(WARNING) << "last valid run-time capability is larger than CAP_LAST_CAP";
+diff --git a/libmemtrack/memtrack.cpp b/libmemtrack/memtrack.cpp
+index c5e74c1..5f44c87 100644
+--- a/libmemtrack/memtrack.cpp
++++ b/libmemtrack/memtrack.cpp
+@@ -47,7 +47,12 @@ struct memtrack_proc {
+ static android::sp<IMemtrack> get_instance() {
+     static android::sp<IMemtrack> module = IMemtrack::getService();
+     if (module == nullptr) {
+-        ALOGE("Couldn't load memtrack module");
++        // J3X3G_FAZ5_16_MEMTRACK_QUIET: log once per process when no memtrack HAL is present
++        static bool sWarned = false;
++        if (!sWarned) {
++            sWarned = true;
++            ALOGW("Couldn't load memtrack module");
++        }
+     }
+     return module;
+ }
+diff --git a/lmkd/lmkd.c b/lmkd/lmkd.c
+index 7c5a466..6ca0f7b 100644
+--- a/lmkd/lmkd.c
++++ b/lmkd/lmkd.c
+@@ -537,7 +537,9 @@ static bool writefilestring(const char *path, const char *s,
+ 
+     ret = TEMP_FAILURE_RETRY(write(fd, s, len));
+     if (ret < 0) {
+-        ALOGE("Error writing %s; errno=%d", path, errno);
++        if (errno != EINVAL && errno != ESRCH) {
++            ALOGE("Error writing %s; errno=%d", path, errno);
++        }
+     } else if (ret < len) {
+         ALOGE("Short write on %s; length=%zd", path, ret);
+     }
+diff --git a/lmkd/lmkd.rc b/lmkd/lmkd.rc
+index edfd6f3..a1c796c 100644
+--- a/lmkd/lmkd.rc
++++ b/lmkd/lmkd.rc
+@@ -1,8 +1,8 @@
+ service lmkd /system/bin/lmkd
+     class core
+-    user lmkd
++    user root
+     group lmkd system readproc
+-    capabilities DAC_OVERRIDE KILL IPC_LOCK SYS_NICE SYS_RESOURCE BLOCK_SUSPEND
++    capabilities DAC_OVERRIDE DAC_READ_SEARCH KILL IPC_LOCK SYS_NICE SYS_RESOURCE BLOCK_SUSPEND SYS_PTRACE
+     critical
+     socket lmkd seqpacket 0660 system system
+     writepid /dev/cpuset/system-background/tasks
+diff --git a/logd/logd.rc b/logd/logd.rc
+index 438419a..ae08cac 100644
+--- a/logd/logd.rc
++++ b/logd/logd.rc
+@@ -4,9 +4,6 @@ service logd /system/bin/logd
+     socket logdw dgram+passcred 0222 logd logd
+     file /proc/kmsg r
+     file /dev/kmsg w
+-    user logd
+-    group logd system package_info readproc
+-    capabilities SYSLOG AUDIT_CONTROL SETGID
+     writepid /dev/cpuset/system-background/tasks
+ 
+ service logd-reinit /system/bin/logd --reinit
+diff --git a/logd/main.cpp b/logd/main.cpp
+index fd3cdf8..d0cc3b8 100644
+--- a/logd/main.cpp
++++ b/logd/main.cpp
+@@ -114,7 +114,8 @@ static int drop_privs(bool klogd, bool auditd) {
+     std::unique_ptr<struct _cap_struct, int (*)(void*)> caps(cap_init(),
+                                                              cap_free);
+     if (cap_clear(caps.get()) < 0) return -1;
+-    cap_value_t cap_value[] = { CAP_SETGID,  // must be first for below
++    cap_value_t cap_value[] = { CAP_SETGID,
++        CAP_SETUID,  // must be first for below
+                                 klogd ? CAP_SYSLOG : CAP_SETGID,
+                                 auditd ? CAP_AUDIT_CONTROL : CAP_SETGID };
+     if (cap_set_flag(caps.get(), CAP_PERMITTED, arraysize(cap_value), cap_value,
+@@ -144,15 +145,20 @@ static int drop_privs(bool klogd, bool auditd) {
+         return -1;
+     }
+ 
++    if (prctl(PR_SET_KEEPCAPS, 1, 0, 0, 0) < 0) {
++        android::prdebug("failed to set PR_SET_KEEPCAPS (%d)", errno);
++        return -1;
++    }
++
+     if (setuid(AID_LOGD) != 0) {
+         android::prdebug("failed to set AID_LOGD uid");
+         return -1;
+     }
+ 
+-    if (cap_set_flag(caps.get(), CAP_PERMITTED, 1, cap_value, CAP_CLEAR) < 0) {
++    if (cap_set_flag(caps.get(), CAP_PERMITTED, 2, cap_value, CAP_CLEAR) < 0) {
+         return -1;
+     }
+-    if (cap_set_flag(caps.get(), CAP_EFFECTIVE, 1, cap_value, CAP_CLEAR) < 0) {
++    if (cap_set_flag(caps.get(), CAP_EFFECTIVE, 2, cap_value, CAP_CLEAR) < 0) {
+         return -1;
+     }
+     if (cap_set_proc(caps.get()) < 0) {
+@@ -160,6 +166,8 @@ static int drop_privs(bool klogd, bool auditd) {
+         return -1;
+     }
+ 
++    (void)prctl(PR_SET_KEEPCAPS, 0, 0, 0, 0);
++
+     return 0;
+ }
+ 
+diff --git a/sdcard/sdcard.cpp b/sdcard/sdcard.cpp
+index 2b35819..bca848c 100644
+--- a/sdcard/sdcard.cpp
++++ b/sdcard/sdcard.cpp
+@@ -126,6 +126,22 @@ static bool sdcardfs_setup(const std::string& source_path, const std::string& de
+         }
+     }
+ 
++    // J3X3G_SDCARDFS_214_FIX: Samsung kernel 3.10 sdcardfs 2.1.4 fallback
++    if (!use_esdfs) {
++        const char* lower_fses[] = {"ext4", "fat"};
++        for (const char* lfs : lower_fses) {
++            auto legacy_opts = android::base::StringPrintf(
++                "uid=%d,gid=%d,wgid=%d,derive=none,lower_fs=%s",
++                fsuid, fsgid, gid, lfs);
++            if (mount(source_path.c_str(), dest_path.c_str(), "sdcardfs",
++                      MS_NOSUID | MS_NODEV | MS_NOEXEC | MS_NOATIME, legacy_opts.c_str()) == 0) {
++                LOG(INFO) << "Mounted legacy sdcardfs 2.1.4 with options " << legacy_opts;
++                return true;
++            }
++            PLOG(WARNING) << "Failed to mount legacy sdcardfs with options " << legacy_opts;
++        }
++    }
++
+     return false;
+ }
+ 
+@@ -155,12 +171,12 @@ static bool sdcardfs_setup_secondary(const std::string& default_path,
+                                      uid_t fsuid, gid_t fsgid, bool multi_user, userid_t userid,
+                                      gid_t gid, mode_t mask, bool derive_gid, bool default_normal,
+                                      bool unshared_obb, bool use_esdfs) {
+-    if (use_esdfs) {
+-        return sdcardfs_setup(source_path, dest_path, fsuid, fsgid, multi_user, userid, gid, mask,
+-                              derive_gid, default_normal, unshared_obb, use_esdfs);
+-    } else {
+-        return sdcardfs_setup_bind_remount(default_path, dest_path, gid, mask);
+-    }
++    // J3X3G_SDCARDFS_214_NO_BIND_REMOUNT: Samsung sdcardfs 2.1.4 ignores gid/mask on MS_REMOUNT
++    // and silently returns 0; mount a dedicated superblock with wgid=AID_EVERYBODY instead.
++    (void)default_path;
++    (void)sdcardfs_setup_bind_remount;
++    return sdcardfs_setup(source_path, dest_path, fsuid, fsgid, multi_user, userid, gid, mask,
++                          derive_gid, default_normal, unshared_obb, use_esdfs);
+ }
+ 
+ static void run_sdcardfs(const std::string& source_path, const std::string& label, uid_t uid,

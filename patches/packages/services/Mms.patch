@@ -1,0 +1,49 @@
+diff --git a/src/com/android/mms/service/MmsService.java b/src/com/android/mms/service/MmsService.java
+index 71b3eea..574d956 100644
+--- a/src/com/android/mms/service/MmsService.java
++++ b/src/com/android/mms/service/MmsService.java
+@@ -179,8 +179,8 @@ public class MmsService extends Service implements MmsRequest.RequestManager {
+ 
+     private IMms.Stub mStub = new IMms.Stub() {
+         @Override
+-        public void sendMessage(int subId, int callingUser, String callingPkg, Uri contentUri,
+-                String locationUrl, Bundle configOverrides, PendingIntent sentIntent) {
++        public void sendMessage(int subId, String callingPkg, Uri contentUri, String locationUrl, Bundle configOverrides, PendingIntent sentIntent) {
++            final int callingUser = android.os.UserHandle.getCallingUserId(); // [A10-aidl-compat]
+             LogUtil.d("sendMessage");
+             enforceSystemUid();
+ 
+@@ -221,9 +221,8 @@ public class MmsService extends Service implements MmsRequest.RequestManager {
+         }
+ 
+         @Override
+-        public void downloadMessage(int subId, int callingUser, String callingPkg, String locationUrl,
+-                Uri contentUri, Bundle configOverrides,
+-                PendingIntent downloadedIntent) {
++        public void downloadMessage(int subId, String callingPkg, String locationUrl, Uri contentUri, Bundle configOverrides, PendingIntent downloadedIntent) {
++            final int callingUser = android.os.UserHandle.getCallingUserId(); // [A10-aidl-compat]
+             // If the subId is no longer active it could be caused by an MVNO using multiple
+             // subIds, so we should try to download anyway.
+             // TODO: Fail fast when downloading will fail (i.e. SIM swapped)
+@@ -278,8 +277,8 @@ public class MmsService extends Service implements MmsRequest.RequestManager {
+         }
+ 
+         @Override
+-        public Uri importMultimediaMessage(int callingUser, String callingPkg,
+-                Uri contentUri, String messageId, long timestampSecs, boolean seen, boolean read) {
++        public Uri importMultimediaMessage(String callingPkg, Uri contentUri, String messageId, long timestampSecs, boolean seen, boolean read) {
++            final int callingUser = android.os.UserHandle.getCallingUserId(); // [A10-aidl-compat]
+             LogUtil.d("importMultimediaMessage");
+             enforceSystemUid();
+             return importMms(contentUri, messageId, timestampSecs, seen,
+@@ -369,8 +368,8 @@ public class MmsService extends Service implements MmsRequest.RequestManager {
+         }
+ 
+         @Override
+-        public Uri addMultimediaMessageDraft(int callingUser,
+-                String callingPkg, Uri contentUri) throws RemoteException {
++        public Uri addMultimediaMessageDraft(String callingPkg, Uri contentUri) throws RemoteException {
++            final int callingUser = android.os.UserHandle.getCallingUserId(); // [A10-aidl-compat]
+             LogUtil.d("addMultimediaMessageDraft");
+             enforceSystemUid();
+             return addMmsDraft(contentUri, callingUser, callingPkg);

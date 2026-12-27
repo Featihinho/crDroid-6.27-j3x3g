@@ -1,0 +1,24 @@
+diff --git a/common/private/gallery_app.te b/common/private/gallery_app.te
+index 11f5ee7..a0c3a27 100644
+--- a/common/private/gallery_app.te
++++ b/common/private/gallery_app.te
+@@ -28,3 +28,7 @@ allow gallery_app system_app_data_file:file { read write getattr };
+ 
+ # Binder call with gpuservice
+ binder_call(gallery_app, gpuservice)
++
++# J3X3G_FAZ5_21_ENFORCING: Replicate technical_debt.cil grants for monolithic sepolicy v28
++hal_client_domain(gallery_app, hal_configstore)
++hal_client_domain(gallery_app, hal_allocator)
+diff --git a/common/private/snap_app.te b/common/private/snap_app.te
+index 8e132da..b0aa6ad 100644
+--- a/common/private/snap_app.te
++++ b/common/private/snap_app.te
+@@ -39,3 +39,7 @@ allow snap_app system_app_data_file:file { read write getattr };
+ 
+ # Binder call with gpuservice
+ binder_call(snap_app, gpuservice)
++
++# J3X3G_FAZ5_21_ENFORCING: Replicate technical_debt.cil grants for monolithic sepolicy v28
++hal_client_domain(snap_app, hal_configstore)
++hal_client_domain(snap_app, hal_allocator)

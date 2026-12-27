@@ -1,0 +1,328 @@
+diff --git a/core/Makefile b/core/Makefile
+index f9fa1f2..a285e8b 100644
+--- a/core/Makefile
++++ b/core/Makefile
+@@ -304,7 +304,7 @@ endif
+ ifeq ($(DEFAULT_SYSTEM_DEV_CERTIFICATE),build/make/target/product/security/testkey)
+ BUILD_KEYS := release-keys
+ else
+-BUILD_KEYS := dev-keys
++BUILD_KEYS := release-keys
+ endif
+ BUILD_VERSION_TAGS += $(BUILD_KEYS)
+ BUILD_VERSION_TAGS := $(subst $(space),$(comma),$(sort $(BUILD_VERSION_TAGS)))
+@@ -3567,6 +3567,12 @@ endif
+   ifeq ($(TARGET_NO_KERNEL),true)
+     build_ota_package := false
+   endif
++  # J3X3G_SCRIPTLESS: allow OTA/bacon with TARGET_NO_RECOVERY=true when TARGET_RECOVERY_FSTAB is set
++  ifeq ($(recovery_fstab),)
++  ifdef TARGET_RECOVERY_FSTAB
++    recovery_fstab := $(TARGET_RECOVERY_FSTAB)
++  endif
++  endif
+   ifeq ($(recovery_fstab),)
+     build_ota_package := false
+   endif
+@@ -3811,6 +3817,7 @@ $(BUILT_TARGET_FILES_PACKAGE): \
+ 	    $(INSTALLED_BOOTIMAGE_TARGET) \
+ 	    $(INSTALLED_RADIOIMAGE_TARGET) \
+ 	    $(INSTALLED_RECOVERYIMAGE_TARGET) \
++	    $(recovery_fstab) \
+ 	    $(FULL_SYSTEMIMAGE_DEPS) \
+ 	    $(INSTALLED_USERDATAIMAGE_TARGET) \
+ 	    $(INSTALLED_CACHEIMAGE_TARGET) \
+@@ -3901,6 +3908,12 @@ endif
+ ifeq ($(strip $(BOARD_KERNEL_SEPARATED_DT)),true)
+ 	$(hide) $(ACP) $(INSTALLED_DTIMAGE_TARGET) $(zip_root)/$(PRIVATE_RECOVERY_OUT)/dt
+ endif
++else ifneq ($(recovery_fstab),)
++	@# J3X3G_SCRIPTLESS: external recovery mode (TARGET_NO_RECOVERY=true) - stage recovery.fstab & INSTALL helpers only
++	$(hide) mkdir -p $(zip_root)/$(PRIVATE_RECOVERY_OUT)/RAMDISK/system/etc
++	$(hide) cp -f $(recovery_fstab) $(zip_root)/$(PRIVATE_RECOVERY_OUT)/RAMDISK/system/etc/recovery.fstab
++	$(hide) $(call package_files-copy-root, \
++	    $(PRODUCT_OUT)/install,$(zip_root)/INSTALL)
+ endif # INSTALLED_RECOVERYIMAGE_TARGET defined or BOARD_USES_RECOVERY_AS_BOOT is true
+ 	@# Components of the boot image
+ 	$(hide) mkdir -p $(zip_root)/BOOT
+@@ -3944,12 +3957,17 @@ endif # BOARD_USES_RECOVERY_AS_BOOT
+ 	$(hide) $(foreach t,$(INSTALLED_RADIOIMAGE_TARGET),\
+ 	            mkdir -p $(zip_root)/RADIO; \
+ 	            cp $(t) $(zip_root)/RADIO/$(notdir $(t));)
+-ifdef BOARD_CUSTOM_BOOTIMG
+-	@# Prebuilt boot images
++# J3X3G_SCRIPTLESS: preserve custom-signed boot.img (e.g. Samsung DHTB) from BOARD_CUSTOM_BOOTIMG_MK
++ifneq (,$(BOARD_CUSTOM_BOOTIMG)$(BOARD_CUSTOM_BOOTIMG_MK))
++	@# Prebuilt or custom boot images
+ 	$(hide) mkdir -p $(zip_root)/BOOTABLE_IMAGES
++ifneq ($(INSTALLED_BOOTIMAGE_TARGET),)
+ 	$(hide) $(ACP) $(INSTALLED_BOOTIMAGE_TARGET) $(zip_root)/BOOTABLE_IMAGES/
++endif
++ifneq ($(INSTALLED_RECOVERYIMAGE_TARGET),)
+ 	$(hide) $(ACP) $(INSTALLED_RECOVERYIMAGE_TARGET) $(zip_root)/BOOTABLE_IMAGES/
+ endif
++endif
+ ifdef BUILDING_SYSTEM_IMAGE
+ 	@# Contents of the system image
+ 	$(hide) $(call package_files-copy-root, \
+diff --git a/target/product/base_system.mk b/target/product/base_system.mk
+index 699b9c7..7965ee2 100644
+--- a/target/product/base_system.mk
++++ b/target/product/base_system.mk
+@@ -59,8 +59,6 @@ PRODUCT_PACKAGES += \
+     ContactsProvider \
+     content \
+     crash_dump \
+-    CtsShimPrebuilt \
+-    CtsShimPrivPrebuilt \
+     debuggerd\
+     device_config \
+     dmctl \
+@@ -69,7 +67,6 @@ PRODUCT_PACKAGES += \
+     dpm \
+     dumpstate \
+     dumpsys \
+-    DynamicSystemInstallationService \
+     e2fsck \
+     ExtServices \
+     ExtShared \
+@@ -229,7 +226,6 @@ PRODUCT_PACKAGES += \
+     screencap \
+     sdcard \
+     secdiscard \
+-    SecureElement \
+     selinux_policy_system \
+     sensorservice \
+     service \
+diff --git a/target/product/base_vendor.mk b/target/product/base_vendor.mk
+index 584327c..00f4b2d 100644
+--- a/target/product/base_vendor.mk
++++ b/target/product/base_vendor.mk
+@@ -39,7 +39,6 @@ PRODUCT_HOST_PACKAGES += \
+ 
+ # Base modules and settings for the vendor partition.
+ PRODUCT_PACKAGES += \
+-    android.hardware.cas@1.1-service \
+     android.hardware.configstore@1.1-service \
+     android.hardware.media.omx@1.0-service \
+     dumpsys_vendor \
+diff --git a/target/product/full_base.mk b/target/product/full_base.mk
+index f3fb8c3..0fddacb 100644
+--- a/target/product/full_base.mk
++++ b/target/product/full_base.mk
+@@ -20,12 +20,11 @@
+ # in inherited configurations.
+ 
+ PRODUCT_PACKAGES := \
+-    libfwdlockengine \
+-    WAPPushManager
++    libfwdlockengine
+ 
+-PRODUCT_PACKAGES += \
+-    LiveWallpapersPicker \
+-    PhotoTable
++# J3X3G_FAZ5_25_RAM_DEBLOAT: removed WAPPushManager (2G WAP push) & SecureElement (no NFC/eSE on j3x3g)
++
++# J3X3G_FAZ5_20_DEBLOAT: removed LiveWallpapersPicker, PhotoTable
+ 
+ # Bluetooth:
+ #   audio.a2dp.default is a system module. Generic system image includes
+diff --git a/target/product/handheld_system.mk b/target/product/handheld_system.mk
+index e5771cc..5957104 100644
+--- a/target/product/handheld_system.mk
++++ b/target/product/handheld_system.mk
+@@ -31,13 +31,11 @@ $(call inherit-product-if-exists, external/hyphenation-patterns/patterns.mk)
+ $(call inherit-product-if-exists, frameworks/base/data/keyboards/keyboards.mk)
+ $(call inherit-product-if-exists, frameworks/webview/chromium/chromium.mk)
+ 
++# J3X3G_FAZ5_20_DEBLOAT: removed BasicDreams, BluetoothMidiService, BookmarkProvider,
++# BuiltInPrintService, EasterEgg, ManagedProvisioning, PrintRecommendationService, PrintSpooler, Traceur
+ PRODUCT_PACKAGES += \
+-    BasicDreams \
+     BlockedNumberProvider \
+     Bluetooth \
+-    BluetoothMidiService \
+-    BookmarkProvider \
+-    BuiltInPrintService \
+     CalendarProvider \
+     cameraserver \
+     CaptivePortalLogin \
+@@ -46,29 +44,23 @@ PRODUCT_PACKAGES += \
+     clatd.conf \
+     DocumentsUI \
+     DownloadProviderUi \
+-    EasterEgg \
+     ExternalStorageProvider \
+     FusedLocation \
+     InputDevices \
+     KeyChain \
+     librs_jni \
+-    ManagedProvisioning \
+     MmsService \
+     MtpDocumentsProvider \
+     MusicFX \
+     OsuLogin \
+     PacProcessor \
+-    PrintRecommendationService \
+-    PrintSpooler \
+     ProxyHandler \
+     screenrecord \
+-    SecureElement \
+     SharedStorageBackup \
+     SimAppDialog \
+     Telecom \
+     TelephonyProvider \
+     TeleService \
+-    Traceur \
+     UserDictionaryProvider \
+     VpnDialogs \
+     vr \
+diff --git a/tools/releasetools/common.py b/tools/releasetools/common.py
+index 71679e8..631a88c 100644
+--- a/tools/releasetools/common.py
++++ b/tools/releasetools/common.py
+@@ -419,7 +419,18 @@ def LoadInfoDict(input_file, repacking=False):
+         read_helper, d["fstab_version"], recovery_fstab_path, system_root_image)
+ 
+   else:
+-    d["fstab"] = None
++    # J3X3G_SCRIPTLESS: allow no_recovery builds with external TWRP to supply recovery.fstab
++    recovery_fstab_path = "RECOVERY/RAMDISK/system/etc/recovery.fstab"
++    has_fstab = (
++        recovery_fstab_path in input_file.namelist()
++        if isinstance(input_file, zipfile.ZipFile)
++        else os.path.exists(os.path.join(input_file, *recovery_fstab_path.split("/")))
++    )
++    if has_fstab:
++      d["fstab"] = LoadRecoveryFSTab(
++          read_helper, d["fstab_version"], recovery_fstab_path, system_root_image)
++    else:
++      d["fstab"] = None
+ 
+   # Tries to load the build props for all partitions with care_map, including
+   # system and vendor.
+diff --git a/tools/releasetools/ota_from_target_files.py b/tools/releasetools/ota_from_target_files.py
+index b30a3cf..424b538 100755
+--- a/tools/releasetools/ota_from_target_files.py
++++ b/tools/releasetools/ota_from_target_files.py
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env python
++# -*- coding: utf-8 -*-
+ #
+ # Copyright (C) 2008 The Android Open Source Project
+ #
+@@ -993,7 +994,8 @@ def WriteFullOTAPackage(input_zip, output_file):
+       metadata=metadata,
+       info_dict=OPTIONS.info_dict)
+ 
+-  assert HasRecoveryPatch(input_zip)
++  if target_info.get("no_recovery") != "true":
++    assert HasRecoveryPatch(input_zip)
+ 
+   # Assertions (e.g. downgrade check, device properties check).
+   #ts = target_info.GetBuildProp("ro.build.date.utc")
+@@ -1028,8 +1030,10 @@ def WriteFullOTAPackage(input_zip, output_file):
+   #    complete script normally
+   #    (allow recovery to mark itself finished and reboot)
+ 
+-  recovery_img = common.GetBootableImage("recovery.img", "recovery.img",
+-                                         OPTIONS.input_tmp, "RECOVERY")
++  recovery_img = None
++  if target_info.get("no_recovery") != "true":
++    recovery_img = common.GetBootableImage("recovery.img", "recovery.img",
++                                           OPTIONS.input_tmp, "RECOVERY")
+   if OPTIONS.two_step:
+     if not target_info.get("multistage_support"):
+       assert False, "two-step packages not supported by this build"
+@@ -1069,37 +1073,55 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
+   else:
+     sysmount = "/system"
+ 
+-  script.Print("                                         ");
+-  script.Print("            _____            _     _     ");
+-  script.Print("           |  __ \          (_)   | |    ");
+-  script.Print("   ___ _ __| |  | |_ __ ___  _  __| |    ");
+-  script.Print("  / __| '__| |  | | '__/ _ \| |/ _\`|    ");
+-  script.Print(" | (__| |  | |__| | | | (_) | | (_| |    ");
+-  script.Print("  \___|_|  |_____/|_|_ \___/|_|\__,_|  _ ");
+-  script.Print("     /\             | |         (_)   | |");
+-  script.Print("    /  \   _ __   __| |_ __ ___  _  __| |");
+-  script.Print("   / /\ \ | '_ \ / _\`| '__/ _ \| |/ _\`|");
+-  script.Print("  / ____ \| | | | (_| | | | (_) | | (_| |");
+-  script.Print(" /_/    \_\_| |_|\__,_|_|  \___/|_|\__,_|");
+-  script.Print("                                         ");
+-
+   buildid = target_info.GetBuildProp("ro.modversion")
+   androidver = target_info.GetBuildProp("ro.build.version.release")
+   buildidn = target_info.GetBuildProp("ro.build.id")
+-  buildday = target_info.GetBuildProp("ro.build.date")
++  buildday_raw = target_info.GetBuildProp("ro.build.date")
++  buildday_utc = target_info.GetBuildProp("ro.build.date.utc")
++  try:
++    from datetime import datetime as _dt
++    buildday = _dt.fromtimestamp(int(buildday_utc)).strftime("%d %B %Y")
++  except Exception:
++    buildday = buildday_raw
+   securep = target_info.GetBuildProp("ro.lineage.version.security_patch")
+   device = target_info.GetBuildProp("ro.build.product")
+-  manufacturer = target_info.GetBuildProp("ro.product.manufacturer")
+-  script.Print("***********************************************");
+-  script.Print(" ROM version      : %s"%(buildid));
+-  script.Print(" Android version  : %s"%(androidver));
+-  script.Print(" Security patch   : %s"%(securep));
+-  script.Print(" Build date       : %s"%(buildday));
+-  script.Print("***********************************************");
+-  script.Print(" Device           : %s"%(device));
+-  script.Print(" Manufacturer     : %s"%(manufacturer));
+-  script.Print("***********************************************");
+-  script.Print("                                         ");
++  maintainer = target_info.GetBuildProp("ro.lineage.maintainer") or "ReQo"
++
++  _console_cols = 48
++  def _ulen(s):
++    try:
++      return len(s.decode("utf-8")) if isinstance(s, str) and not isinstance(s, type(u"")) else len(s)
++    except Exception:
++      return len(s)
++  def _center(s):
++    pad = max(0, (_console_cols - _ulen(s)) // 2)
++    return (" " * pad) + s
++
++  _title = "crDroid v%s  —  Android %s" % (buildid, androidver)
++  _rows_top = [
++      "Build Date: %s" % (buildday),
++      "Build: %s" % (buildidn),
++      "Security: %s" % (securep),
++  ]
++  _rows_bot = [
++      "Device: Samsung Galaxy J3 (2016)",
++      "Model: SM-J320H (%s)" % (device),
++      "Maintainer: %s" % (maintainer),
++  ]
++  _line_w = max([_ulen(_title)] + [_ulen(r) for r in (_rows_top + _rows_bot)]) + 2
++  _sep = _center("—" * _line_w)
++
++  script.Print(" ");
++  script.Print(_sep);
++  script.Print(_center(_title));
++  script.Print(_sep);
++  for _r in _rows_top:
++    script.Print(_center(_r));
++  script.Print(_sep);
++  for _r in _rows_bot:
++    script.Print(_center(_r));
++  script.Print(_sep);
++  script.Print(" ");
+ 
+   if OPTIONS.backuptool:
+     script.RunBackup("backup", sysmount, target_info.get('use_dynamic_partitions') == "true")
+@@ -2416,7 +2438,8 @@ def main(argv):
+     return
+ 
+   # Sanity check the loaded info dicts first.
+-  if OPTIONS.info_dict.get("no_recovery") == "true":
++  if (OPTIONS.info_dict.get("no_recovery") == "true" and
++      OPTIONS.info_dict.get("fstab") is None):
+     raise common.ExternalError(
+         "--- target build has specified no recovery ---")
+ 

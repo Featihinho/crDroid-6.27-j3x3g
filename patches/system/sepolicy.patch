@@ -1,0 +1,39 @@
+diff --git a/Android.mk b/Android.mk
+index 502d071..5271315 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -864,9 +864,13 @@ endif
+ 
+ $(LOCAL_BUILT_MODULE): PRIVATE_CIL_FILES := $(all_cil_files)
+ $(LOCAL_BUILT_MODULE): PRIVATE_NEVERALLOW_ARG := $(NEVERALLOW_ARG)
+-$(LOCAL_BUILT_MODULE): $(HOST_OUT_EXECUTABLES)/secilc $(all_cil_files) $(built_sepolicy_neverallows)
++$(LOCAL_BUILT_MODULE): $(HOST_OUT_EXECUTABLES)/secilc $(HOST_OUT_EXECUTABLES)/checkpolicy $(all_cil_files) $(built_sepolicy_neverallows)
+ 	$(hide) $(HOST_OUT_EXECUTABLES)/secilc -m -M true -G -c $(POLICYVERS) $(PRIVATE_NEVERALLOW_ARG) \
+ 		$(PRIVATE_CIL_FILES) -o $@ -f /dev/null
++ifeq ($(TARGET_DEVICE),j3x3g)
++	$(hide) python3 device/samsung/j3x3g/build_sepolicy_v28.py --cil \
++		$(HOST_OUT_EXECUTABLES)/secilc $@ $(PRIVATE_CIL_FILES)
++endif
+ 
+ built_precompiled_sepolicy := $(LOCAL_BUILT_MODULE)
+ all_cil_files :=
+@@ -977,7 +981,7 @@ endif
+ 
+ $(LOCAL_BUILT_MODULE): PRIVATE_CIL_FILES := $(all_cil_files)
+ $(LOCAL_BUILT_MODULE): PRIVATE_NEVERALLOW_ARG := $(NEVERALLOW_ARG)
+-$(LOCAL_BUILT_MODULE): $(HOST_OUT_EXECUTABLES)/secilc $(HOST_OUT_EXECUTABLES)/sepolicy-analyze $(all_cil_files) \
++$(LOCAL_BUILT_MODULE): $(HOST_OUT_EXECUTABLES)/secilc $(HOST_OUT_EXECUTABLES)/sepolicy-analyze $(HOST_OUT_EXECUTABLES)/checkpolicy $(all_cil_files) \
+ $(built_sepolicy_neverallows)
+ 	@mkdir -p $(dir $@)
+ 	$(hide) $< -m -M true -G -c $(POLICYVERS) $(PRIVATE_NEVERALLOW_ARG) $(PRIVATE_CIL_FILES) -o $@.tmp -f /dev/null
+@@ -990,6 +994,10 @@ ifneq ($(SELINUX_IGNORE_NEVERALLOWS_ON_USER),true)
+ 		cat $@.permissivedomains 1>&2; \
+ 		exit 1; \
+ 		fi
++endif
++ifeq ($(TARGET_DEVICE),j3x3g)
++	$(hide) python3 device/samsung/j3x3g/build_sepolicy_v28.py --cil \
++		$(HOST_OUT_EXECUTABLES)/secilc $@.tmp $(PRIVATE_CIL_FILES)
+ endif
+ 	$(hide) mv $@.tmp $@
+ 

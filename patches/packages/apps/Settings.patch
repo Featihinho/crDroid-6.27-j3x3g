@@ -1,0 +1,438 @@
+diff --git a/res/values-tr/cm_strings.xml b/res/values-tr/cm_strings.xml
+index 412205b..7ec8952 100644
+--- a/res/values-tr/cm_strings.xml
++++ b/res/values-tr/cm_strings.xml
+@@ -112,4 +112,5 @@
+     <string name="backup_transport_title">Yedekleme sağlayıcısını seçin</string>
+     <string name="fast_charging_title">Hızlı şarj oluyor</string>
+     <string name="fast_charging_summary">Cihazın şarj ederken ürettiği ısıyı azaltmak veya pilin ömrünü uzatmak için devre dışı bırakın</string>
++    <string name="device_maintainer_title">Cihaz sorumlusu</string>
+ </resources>
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 12ad48e..399bc62 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -197,4 +197,5 @@
+     <!-- FastCharge feature -->
+     <string name="fast_charging_title">Fast charging</string>
+     <string name="fast_charging_summary">Disable to reduce the heat produced by the device while charging or to extend the lifespan of the battery</string>
++    <string name="device_maintainer_title">Device maintainer</string>
+ </resources>
+diff --git a/res/xml/firmware_version.xml b/res/xml/firmware_version.xml
+index 38bbb8b..cd156f4 100644
+--- a/res/xml/firmware_version.xml
++++ b/res/xml/firmware_version.xml
+@@ -44,6 +44,14 @@
+         settings:enableCopying="true"
+         settings:controller="com.android.settings.deviceinfo.firmwareversion.LineageVersionDetailPreferenceController"/>
+ 
++    <!-- Device maintainer -->
++    <Preference
++        android:key="device_maintainer_detail"
++        android:title="@string/device_maintainer_title"
++        android:summary="@string/summary_placeholder"
++        settings:enableCopying="true"
++        settings:controller="com.android.settings.deviceinfo.firmwareversion.DeviceMaintainerPreferenceController"/>
++
+     <!-- Lineage API version
+     <Preference
+         android:key="lineage_api_version"
+@@ -104,6 +112,6 @@
+         android:title="@string/build_number"
+         android:summary="@string/summary_placeholder"
+         settings:enableCopying="true"
+-        settings:controller="com.android.settings.deviceinfo.firmwareversion.SimpleBuildNumberPreferenceController"/>
++        settings:controller="com.android.settings.deviceinfo.BuildNumberPreferenceController"/>
+ 
+ </PreferenceScreen>
+diff --git a/res/xml/my_device_info.xml b/res/xml/my_device_info.xml
+index aa653dd..6fcf826 100644
+--- a/res/xml/my_device_info.xml
++++ b/res/xml/my_device_info.xml
+@@ -61,16 +61,6 @@
+         android:summary="@string/summary_placeholder"
+         settings:allowDividerAbove="true"/>
+ 
+-    <!-- Model & hardware -->
+-    <Preference
+-        android:key="device_model"
+-        android:order="31"
+-        android:title="@string/hardware_info"
+-        settings:keywords="@string/keywords_model_and_hardware"
+-        android:summary="@string/summary_placeholder"
+-        android:fragment="com.android.settings.deviceinfo.hardwareinfo.HardwareInfoFragment"
+-        settings:controller="com.android.settings.deviceinfo.HardwareInfoPreferenceController"/>
+-
+     <!-- Android version -->
+     <Preference
+         android:key="firmware_version"
+@@ -123,14 +113,4 @@
+         android:title="@string/fcc_equipment_id"
+         android:summary="@string/summary_placeholder"/>
+ 
+-    <!-- Build number -->
+-    <Preference
+-        android:key="build_number"
+-        android:order="53"
+-        android:title="@string/build_number"
+-        android:summary="@string/summary_placeholder"
+-        settings:allowDividerAbove="true"
+-        settings:enableCopying="true"
+-        settings:controller="com.android.settings.deviceinfo.BuildNumberPreferenceController"/>
+-
+ </PreferenceScreen>
+diff --git a/src/com/android/settings/deviceinfo/BuildNumberPreferenceController.java b/src/com/android/settings/deviceinfo/BuildNumberPreferenceController.java
+index 89e0627..3722b0f 100644
+--- a/src/com/android/settings/deviceinfo/BuildNumberPreferenceController.java
++++ b/src/com/android/settings/deviceinfo/BuildNumberPreferenceController.java
+@@ -184,15 +184,11 @@ public class BuildNumberPreferenceController extends BasePreferenceController im
+                         mProcessingLastDevHit ? 0 : 1);
+             } else if (mDevHitCountdown > 0
+                     && mDevHitCountdown < (TAPS_TO_BE_A_DEVELOPER - 2)) {
+-                if (mDevHitToast != null) {
+-                    mDevHitToast.cancel();
+-                }
+-                mDevHitToast = Toast.makeText(mContext,
++                showDevToast(
+                         mContext.getResources().getQuantityString(
+                                 R.plurals.show_dev_countdown_cm, mDevHitCountdown,
+                                 mDevHitCountdown),
+                         Toast.LENGTH_SHORT);
+-                mDevHitToast.show();
+             }
+ 
+             mMetricsFeatureProvider.action(
+@@ -202,12 +198,7 @@ public class BuildNumberPreferenceController extends BasePreferenceController im
+                     null,
+                     0);
+         } else if (mDevHitCountdown < 0) {
+-            if (mDevHitToast != null) {
+-                mDevHitToast.cancel();
+-            }
+-            mDevHitToast = Toast.makeText(mContext, R.string.show_dev_already_cm,
+-                    Toast.LENGTH_LONG);
+-            mDevHitToast.show();
++            showDevToast(mContext.getText(R.string.show_dev_already_cm), Toast.LENGTH_LONG);
+             mMetricsFeatureProvider.action(
+                     mMetricsFeatureProvider.getAttribution(mActivity),
+                     MetricsEvent.FIELD_SETTINGS_BUILD_NUMBER_DEVELOPER_MODE_ENABLED,
+@@ -241,11 +232,18 @@ public class BuildNumberPreferenceController extends BasePreferenceController im
+         mDevHitCountdown = 0;
+         mProcessingLastDevHit = false;
+         DevelopmentSettingsEnabler.setDevelopmentSettingsEnabled(mContext, true);
+-        if (mDevHitToast != null) {
+-            mDevHitToast.cancel();
++        showDevToast(mContext.getText(R.string.show_dev_on_cm), Toast.LENGTH_LONG);
++    }
++
++    // J3X3G_FAZ5_16_TOAST_REUSE: update toast text in place instead of cancel()+recreate()
++    // to prevent 3->2->3 layer count flicker (CLIENT<->DEVICE HWC/DISPC toggle) on rapid taps.
++    private void showDevToast(CharSequence text, int duration) {
++        if (mDevHitToast == null) {
++            mDevHitToast = Toast.makeText(mContext, text, duration);
++        } else {
++            mDevHitToast.setText(text);
++            mDevHitToast.setDuration(duration);
+         }
+-        mDevHitToast = Toast.makeText(mContext, R.string.show_dev_on_cm,
+-                Toast.LENGTH_LONG);
+         mDevHitToast.show();
+     }
+ }
+diff --git a/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java b/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java
+index fb20a2e..ced3244 100644
+--- a/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java
++++ b/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java
+@@ -36,6 +36,7 @@ import com.android.settings.wifi.tether.WifiDeviceNameTextValidator;
+ import com.android.settingslib.core.lifecycle.LifecycleObserver;
+ import com.android.settingslib.core.lifecycle.events.OnCreate;
+ import com.android.settingslib.core.lifecycle.events.OnSaveInstanceState;
++import android.os.SystemProperties;
+ 
+ public class DeviceNamePreferenceController extends BasePreferenceController
+         implements ValidatedEditTextPreference.Validator,
+@@ -76,7 +77,7 @@ public class DeviceNamePreferenceController extends BasePreferenceController
+         mDeviceName = Settings.Global.getString(mContext.getContentResolver(),
+                 Settings.Global.DEVICE_NAME);
+         if (mDeviceName == null) {
+-            mDeviceName = Build.MODEL;
++            mDeviceName = SystemProperties.get("ro.product.marketname", Build.MODEL);
+         }
+     }
+ 
+diff --git a/src/com/android/settings/deviceinfo/aboutphone/MyDeviceInfoFragment.java b/src/com/android/settings/deviceinfo/aboutphone/MyDeviceInfoFragment.java
+index a84defb..0aabb88 100644
+--- a/src/com/android/settings/deviceinfo/aboutphone/MyDeviceInfoFragment.java
++++ b/src/com/android/settings/deviceinfo/aboutphone/MyDeviceInfoFragment.java
+@@ -19,7 +19,6 @@ package com.android.settings.deviceinfo.aboutphone;
+ import android.app.Activity;
+ import android.app.settings.SettingsEnums;
+ import android.content.Context;
+-import android.content.Intent;
+ import android.content.pm.UserInfo;
+ import android.os.Bundle;
+ import android.os.UserManager;
+@@ -30,7 +29,6 @@ import com.android.settings.R;
+ import com.android.settings.Utils;
+ import com.android.settings.dashboard.DashboardFragment;
+ import com.android.settings.deviceinfo.BluetoothAddressPreferenceController;
+-import com.android.settings.deviceinfo.BuildNumberPreferenceController;
+ import com.android.settings.deviceinfo.DeviceNamePreferenceController;
+ import com.android.settings.deviceinfo.FccEquipmentIdPreferenceController;
+ import com.android.settings.deviceinfo.IpAddressPreferenceController;
+@@ -55,8 +53,6 @@ public class MyDeviceInfoFragment extends DashboardFragment
+     private static final String LOG_TAG = "MyDeviceInfoFragment";
+     private static final String KEY_MY_DEVICE_INFO_HEADER = "my_device_info_header";
+ 
+-    private BuildNumberPreferenceController mBuildNumberPreferenceController;
+-
+     @Override
+     public int getMetricsCategory() {
+         return SettingsEnums.DEVICEINFO;
+@@ -71,8 +67,6 @@ public class MyDeviceInfoFragment extends DashboardFragment
+     public void onAttach(Context context) {
+         super.onAttach(context);
+         use(DeviceNamePreferenceController.class).setHost(this /* parent */);
+-        mBuildNumberPreferenceController = use(BuildNumberPreferenceController.class);
+-        mBuildNumberPreferenceController.setHost(this /* parent */);
+     }
+ 
+     @Override
+@@ -108,14 +102,6 @@ public class MyDeviceInfoFragment extends DashboardFragment
+         return controllers;
+     }
+ 
+-    @Override
+-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+-        if (mBuildNumberPreferenceController.onActivityResult(requestCode, resultCode, data)) {
+-            return;
+-        }
+-        super.onActivityResult(requestCode, resultCode, data);
+-    }
+-
+     private void initHeader() {
+         // TODO: Migrate into its own controller.
+         final LayoutPreference headerPreference =
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/DeviceMaintainerPreferenceController.java b/src/com/android/settings/deviceinfo/firmwareversion/DeviceMaintainerPreferenceController.java
+new file mode 100644
+index 0000000..ce093f7
+--- /dev/null
++++ b/src/com/android/settings/deviceinfo/firmwareversion/DeviceMaintainerPreferenceController.java
+@@ -0,0 +1,39 @@
++/*
++ * Copyright (C) 2026 crDroid Android Project
++ * Licensed under the Apache License, Version 2.0
++ */
++
++package com.android.settings.deviceinfo.firmwareversion;
++
++import android.content.Context;
++import android.os.SystemProperties;
++import android.text.TextUtils;
++
++import com.android.settings.R;
++import com.android.settings.core.BasePreferenceController;
++
++public class DeviceMaintainerPreferenceController extends BasePreferenceController {
++
++    private static final String KEY_MAINTAINER_PROP = "ro.lineage.maintainer";
++    private static final String KEY_CRDROID_MAINTAINER_PROP = "ro.crdroid.maintainer";
++
++    public DeviceMaintainerPreferenceController(Context context, String key) {
++        super(context, key);
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        return AVAILABLE;
++    }
++
++    @Override
++    public CharSequence getSummary() {
++        String maintainer = SystemProperties.get(KEY_MAINTAINER_PROP, "");
++        if (TextUtils.isEmpty(maintainer)) {
++            maintainer = SystemProperties.get(KEY_CRDROID_MAINTAINER_PROP, "");
++        }
++        return TextUtils.isEmpty(maintainer)
++                ? mContext.getString(R.string.unknown)
++                : maintainer;
++    }
++}
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionSettings.java b/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionSettings.java
+index 90c3b56..1c11c48 100644
+--- a/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionSettings.java
++++ b/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionSettings.java
+@@ -18,10 +18,12 @@ package com.android.settings.deviceinfo.firmwareversion;
+ 
+ import android.app.settings.SettingsEnums;
+ import android.content.Context;
++import android.content.Intent;
+ import android.provider.SearchIndexableResource;
+ 
+ import com.android.settings.R;
+ import com.android.settings.dashboard.DashboardFragment;
++import com.android.settings.deviceinfo.BuildNumberPreferenceController;
+ import com.android.settings.search.BaseSearchIndexProvider;
+ import com.android.settings.search.Indexable;
+ import com.android.settingslib.search.SearchIndexable;
+@@ -32,6 +34,23 @@ import java.util.List;
+ @SearchIndexable
+ public class FirmwareVersionSettings extends DashboardFragment {
+ 
++    private BuildNumberPreferenceController mBuildNumberPreferenceController;
++
++    @Override
++    public void onAttach(Context context) {
++        super.onAttach(context);
++        mBuildNumberPreferenceController = use(BuildNumberPreferenceController.class);
++        mBuildNumberPreferenceController.setHost(this /* parent */);
++    }
++
++    @Override
++    public void onActivityResult(int requestCode, int resultCode, Intent data) {
++        if (mBuildNumberPreferenceController.onActivityResult(requestCode, resultCode, data)) {
++            return;
++        }
++        super.onActivityResult(requestCode, resultCode, data);
++    }
++
+     @Override
+     protected int getPreferenceScreenResId() {
+         return R.xml.firmware_version;
+diff --git a/src/com/android/settings/deviceinfo/simstatus/SimStatusDialogController.java b/src/com/android/settings/deviceinfo/simstatus/SimStatusDialogController.java
+index 3978a72..f45feab 100644
+--- a/src/com/android/settings/deviceinfo/simstatus/SimStatusDialogController.java
++++ b/src/com/android/settings/deviceinfo/simstatus/SimStatusDialogController.java
+@@ -403,7 +403,7 @@ public class SimStatusDialogController implements LifecycleObserver, OnResume, O
+     }
+ 
+     private void updateRoamingStatus(ServiceState serviceState) {
+-        if (serviceState.getRoaming()) {
++        if (serviceState != null && serviceState.getRoaming()) {
+             mDialog.setText(ROAMING_INFO_VALUE_ID, mRes.getString(R.string.radioInfo_roaming_in));
+         } else {
+             mDialog.setText(ROAMING_INFO_VALUE_ID, mRes.getString(R.string.radioInfo_roaming_not));
+@@ -559,6 +559,9 @@ public class SimStatusDialogController implements LifecycleObserver, OnResume, O
+     }
+ 
+     private static CharSequence getTextAsDigits(CharSequence text) {
++        if (TextUtils.isEmpty(text)) {
++            return "";
++        }
+         if (TextUtils.isDigitsOnly(text)) {
+             final Spannable spannable = new SpannableStringBuilder(text);
+             final TtsSpan span = new TtsSpan.DigitsBuilder(text.toString()).build();
+diff --git a/src/com/android/settings/homepage/contextualcards/conditional/ConditionManager.java b/src/com/android/settings/homepage/contextualcards/conditional/ConditionManager.java
+index b1ed7e0..a42c95b 100644
+--- a/src/com/android/settings/homepage/contextualcards/conditional/ConditionManager.java
++++ b/src/com/android/settings/homepage/contextualcards/conditional/ConditionManager.java
+@@ -17,6 +17,7 @@
+ package com.android.settings.homepage.contextualcards.conditional;
+ 
+ import android.content.Context;
++import android.os.SystemClock;
+ import android.provider.Settings;
+ import android.util.Log;
+ 
+@@ -28,7 +29,9 @@ import com.android.settingslib.utils.ThreadUtils;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
++import java.util.Map;
+ import java.util.concurrent.Callable;
++import java.util.concurrent.ConcurrentHashMap;
+ import java.util.concurrent.ExecutionException;
+ import java.util.concurrent.Future;
+ import java.util.concurrent.TimeUnit;
+@@ -40,7 +43,15 @@ public class ConditionManager {
+     @VisibleForTesting
+     final List<ConditionalCardController> mCardControllers;
+ 
+-    private static final long DISPLAYABLE_CHECKER_TIMEOUT_MS = 20;
++    // Total budget for one refresh round (was 20 ms per card). On slow SoCs the
++    // telephony/connectivity binder calls behind isDisplayable() often exceed 20 ms,
++    // which made condition cards (e.g. "Mobile data is off") appear and vanish.
++    private static final long DISPLAYABLE_CHECKER_TIMEOUT_MS = 100;
++
++    // Latest displayable state computed by background checkers, per condition id.
++    private final Map<Long, Boolean> mLastDisplayableState = new ConcurrentHashMap<>();
++    // State that was actually handed to the UI in the latest refresh (main thread only).
++    private final Map<Long, Boolean> mShownState = new ConcurrentHashMap<>();
+ 
+     private final Context mAppContext;
+     private static Context mContext;
+@@ -64,19 +75,32 @@ public class ConditionManager {
+         final List<Future<ContextualCard>> displayableCards = new ArrayList<>();
+         // Check displayable future
+         for (ConditionalCardController card : mCardControllers) {
+-            final DisplayableChecker checker = new DisplayableChecker(getController(card.getId()));
++            final DisplayableChecker checker =
++                    new DisplayableChecker(this, getController(card.getId()));
+             displayableCards.add(ThreadUtils.postOnBackgroundThread(checker));
+         }
+         // Collect future and add displayable cards
+-        for (Future<ContextualCard> cardFuture : displayableCards) {
++        final long deadline = SystemClock.uptimeMillis() + DISPLAYABLE_CHECKER_TIMEOUT_MS;
++        for (int i = 0; i < displayableCards.size(); i++) {
++            final Future<ContextualCard> cardFuture = displayableCards.get(i);
++            final ConditionalCardController controller = mCardControllers.get(i);
++            final long id = controller.getId();
++            ContextualCard card = null;
+             try {
+-                final ContextualCard card = cardFuture.get(
+-                        DISPLAYABLE_CHECKER_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+-                if (card != null) {
+-                    cards.add(card);
++                final long remaining = Math.max(0, deadline - SystemClock.uptimeMillis());
++                card = cardFuture.get(remaining, TimeUnit.MILLISECONDS);
++            } catch (TimeoutException e) {
++                // Keep the last known state instead of dropping the card, so the homepage
++                // does not flicker. The checker triggers a refresh if the state changed.
++                if (Boolean.TRUE.equals(mLastDisplayableState.get(id))) {
++                    card = controller.buildContextualCard();
+                 }
+-            } catch (InterruptedException | ExecutionException | TimeoutException e) {
+-                Log.w(TAG, "Failed to get displayable state for card, likely timeout. Skipping", e);
++            } catch (InterruptedException | ExecutionException e) {
++                Log.w(TAG, "Failed to get displayable state for card " + id, e);
++            }
++            mShownState.put(id, card != null);
++            if (card != null) {
++                cards.add(card);
+             }
+         }
+         return cards;
+@@ -170,17 +194,31 @@ public class ConditionManager {
+      */
+     public static class DisplayableChecker implements Callable<ContextualCard> {
+ 
++        private final ConditionManager mManager;
+         private final ConditionalCardController mController;
+ 
+-        private DisplayableChecker(ConditionalCardController controller) {
++        private DisplayableChecker(ConditionManager manager,
++                ConditionalCardController controller) {
++            mManager = manager;
+             mController = controller;
+         }
+ 
+         @Override
+         public ContextualCard call() throws Exception {
+-            return (mController.isDisplayable()
++            final ContextualCard card = (mController.isDisplayable()
+                     && (Settings.System.getInt(mContext.getContentResolver(),
+                        Settings.System.SETTINGS_SHOW_CONDITIONS, 1) == 1)) ? mController.buildContextualCard() : null;
++            final long id = mController.getId();
++            final boolean displayable = card != null;
++            mManager.mLastDisplayableState.put(id, displayable);
++            // Runs after the current main-thread refresh; only re-refresh when the UI
++            // showed a different (stale/timed-out) state, so this converges.
++            ThreadUtils.postOnMainThread(() -> {
++                if (!Boolean.valueOf(displayable).equals(mManager.mShownState.get(id))) {
++                    mManager.onConditionChanged();
++                }
++            });
++            return card;
+         }
+     }
+ }

@@ -1,0 +1,14 @@
+diff --git a/src/com/android/managedprovisioning/finalization/PrimaryProfileFinalizationHelper.java b/src/com/android/managedprovisioning/finalization/PrimaryProfileFinalizationHelper.java
+index 131e2e8..1bf733e 100644
+--- a/src/com/android/managedprovisioning/finalization/PrimaryProfileFinalizationHelper.java
++++ b/src/com/android/managedprovisioning/finalization/PrimaryProfileFinalizationHelper.java
+@@ -64,8 +64,7 @@ class PrimaryProfileFinalizationHelper {
+     private void handleFinalization(Context context, DpcReceivedSuccessReceiver.Callback callback) {
+         DevicePolicyManager devicePolicyManager = (DevicePolicyManager)
+                 context.getSystemService(Context.DEVICE_POLICY_SERVICE);
+-        devicePolicyManager.finalizeWorkProfileProvisioning(
+-                mManagedUserHandle, mMigratedAccount);
++        /* [A10-compat] finalizeWorkProfileProvisioning absent in frameworks/base */
+         if (callback != null) {
+             callback.cleanup();
+         }

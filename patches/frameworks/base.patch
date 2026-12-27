@@ -1,0 +1,610 @@
+diff --git a/data/fonts/fonts.xml b/data/fonts/fonts.xml
+index c6920977..b7721728 100644
+--- a/data/fonts/fonts.xml
++++ b/data/fonts/fonts.xml
+@@ -547,19 +547,15 @@
+     </family>
+     <family lang="zh-Hans">
+         <font weight="400" style="normal" index="2">NotoSansCJK-Regular.ttc</font>
+-        <font weight="400" style="normal" index="2" fallbackFor="serif">NotoSerifCJK-Regular.ttc</font>
+     </family>
+     <family lang="zh-Hant,zh-Bopo">
+         <font weight="400" style="normal" index="3">NotoSansCJK-Regular.ttc</font>
+-        <font weight="400" style="normal" index="3" fallbackFor="serif">NotoSerifCJK-Regular.ttc</font>
+     </family>
+     <family lang="ja">
+         <font weight="400" style="normal" index="0">NotoSansCJK-Regular.ttc</font>
+-        <font weight="400" style="normal" index="0" fallbackFor="serif">NotoSerifCJK-Regular.ttc</font>
+     </family>
+     <family lang="ko">
+         <font weight="400" style="normal" index="1">NotoSansCJK-Regular.ttc</font>
+-        <font weight="400" style="normal" index="1" fallbackFor="serif">NotoSerifCJK-Regular.ttc</font>
+     </family>
+     <family lang="und-Zsye">
+         <font weight="400" style="normal">NotoColorEmoji.ttf</font>
+diff --git a/media/jni/soundpool/SoundPool.cpp b/media/jni/soundpool/SoundPool.cpp
+index 102bbf0e..c8739687 100644
+--- a/media/jni/soundpool/SoundPool.cpp
++++ b/media/jni/soundpool/SoundPool.cpp
+@@ -657,6 +657,11 @@ static status_t decode(int fd, int64_t offset, int64_t length,
+             }
+             (void)AMediaFormat_delete(format);
+             *memsize = written;
++            if (written == 0) {
++                // J3X3G_FAZ5_SOUNDPOOL_ZERO_GUARD
++                ALOGE("decode produced 0 bytes");
++                return UNKNOWN_ERROR;
++            }
+             return OK;
+         }
+         (void)AMediaFormat_delete(format);
+diff --git a/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java b/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
+index ff53df85..b1c9f7b4 100644
+--- a/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
++++ b/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
+@@ -2303,6 +2303,9 @@ class DatabaseHelper extends SQLiteOpenHelper {
+             loadIntegerSetting(stmt, Settings.System.POINTER_SPEED,
+                     R.integer.def_pointer_speed);
+ 
++            // J3X3G_FAZ5_46: Default to 24-hour time format out of the box
++            loadSetting(stmt, Settings.System.TIME_12_24, "24");
++
+             /*
+              * IMPORTANT: Do not add any more upgrade steps here as the global,
+              * secure, and system settings are no longer stored in a database
+@@ -2696,6 +2699,10 @@ class DatabaseHelper extends SQLiteOpenHelper {
+     }
+ 
+     private String getDefaultDeviceName() {
++        final String marketName = SystemProperties.get("ro.product.marketname");
++        if (!TextUtils.isEmpty(marketName)) {
++            return marketName;
++        }
+         return mContext.getResources().getString(R.string.def_device_name_simple, Build.MODEL);
+     }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/ScreenDecorations.java b/packages/SystemUI/src/com/android/systemui/ScreenDecorations.java
+index 2405c698..0f48ea2e 100644
+--- a/packages/SystemUI/src/com/android/systemui/ScreenDecorations.java
++++ b/packages/SystemUI/src/com/android/systemui/ScreenDecorations.java
+@@ -811,8 +811,13 @@ public class ScreenDecorations extends SystemUI implements Tunable,
+     }
+ 
+     private void updateLayoutParams() {
+-        mWindowManager.updateViewLayout(mOverlay, getWindowLayoutParams());
+-        mWindowManager.updateViewLayout(mBottomOverlay, getBottomLayoutParams());
++        // J3X3G_SCREENDECOR_FIX: guard null overlays on non-cutout/non-rounded panel
++        if (mOverlay != null) {
++            mWindowManager.updateViewLayout(mOverlay, getWindowLayoutParams());
++        }
++        if (mBottomOverlay != null) {
++            mWindowManager.updateViewLayout(mBottomOverlay, getBottomLayoutParams());
++        }
+     }
+ 
+     @Override
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/QSSecurityFooter.java b/packages/SystemUI/src/com/android/systemui/qs/QSSecurityFooter.java
+index b682cb09..149f234a 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/QSSecurityFooter.java
++++ b/packages/SystemUI/src/com/android/systemui/qs/QSSecurityFooter.java
+@@ -261,6 +261,18 @@ public class QSSecurityFooter implements OnClickListener, DialogInterface.OnClic
+         final String vpnName = mSecurityController.getPrimaryVpnName();
+         final String vpnNameWorkProfile = mSecurityController.getWorkProfileVpnName();
+ 
++        CharSequence managementMessage = getManagementMessage(isDeviceManaged,
++                deviceOwnerOrganization);
++        CharSequence caCertsMessage = getCaCertsMessage(isDeviceManaged, hasCACerts,
++                hasCACertsInWorkProfile);
++        CharSequence networkLoggingMessage = getNetworkLoggingMessage(isNetworkLoggingEnabled);
++        CharSequence vpnMessage = getVpnMessage(isDeviceManaged, hasWorkProfile, vpnName,
++                vpnNameWorkProfile);
++        if (managementMessage == null && caCertsMessage == null
++                && networkLoggingMessage == null && vpnMessage == null) {
++            return;
++        }
++
+         mDialog = new SystemUIDialog(mContext);
+         mDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+         View dialogView = LayoutInflater.from(
+@@ -270,8 +282,6 @@ public class QSSecurityFooter implements OnClickListener, DialogInterface.OnClic
+         mDialog.setButton(DialogInterface.BUTTON_POSITIVE, getPositiveButton(), this);
+ 
+         // device management section
+-        CharSequence managementMessage = getManagementMessage(isDeviceManaged,
+-                deviceOwnerOrganization);
+         if (managementMessage == null) {
+             dialogView.findViewById(R.id.device_management_disclosures).setVisibility(View.GONE);
+         } else {
+@@ -283,8 +293,6 @@ public class QSSecurityFooter implements OnClickListener, DialogInterface.OnClic
+         }
+ 
+         // ca certificate section
+-        CharSequence caCertsMessage = getCaCertsMessage(isDeviceManaged, hasCACerts,
+-                hasCACertsInWorkProfile);
+         if (caCertsMessage == null) {
+             dialogView.findViewById(R.id.ca_certs_disclosures).setVisibility(View.GONE);
+         } else {
+@@ -296,7 +304,6 @@ public class QSSecurityFooter implements OnClickListener, DialogInterface.OnClic
+         }
+ 
+         // network logging section
+-        CharSequence networkLoggingMessage = getNetworkLoggingMessage(isNetworkLoggingEnabled);
+         if (networkLoggingMessage == null) {
+             dialogView.findViewById(R.id.network_logging_disclosures).setVisibility(View.GONE);
+         } else {
+@@ -307,8 +314,6 @@ public class QSSecurityFooter implements OnClickListener, DialogInterface.OnClic
+         }
+ 
+         // vpn section
+-        CharSequence vpnMessage = getVpnMessage(isDeviceManaged, hasWorkProfile, vpnName,
+-                vpnNameWorkProfile);
+         if (vpnMessage == null) {
+             dialogView.findViewById(R.id.vpn_disclosures).setVisibility(View.GONE);
+         } else {
+diff --git a/packages/SystemUI/src/com/android/systemui/settings/BrightnessController.java b/packages/SystemUI/src/com/android/systemui/settings/BrightnessController.java
+index ece62978..cad91183 100644
+--- a/packages/SystemUI/src/com/android/systemui/settings/BrightnessController.java
++++ b/packages/SystemUI/src/com/android/systemui/settings/BrightnessController.java
+@@ -246,10 +246,14 @@ public class BrightnessController implements ToggleSlider.Listener {
+                         mControl.setChecked(msg.arg1 != 0);
+                         break;
+                     case MSG_ATTACH_LISTENER:
+-                        mControl.setOnChangedListener(BrightnessController.this);
++                        if (mListening) {
++                            mControl.setOnChangedListener(BrightnessController.this);
++                        }
+                         break;
+                     case MSG_DETACH_LISTENER:
+-                        mControl.setOnChangedListener(null);
++                        if (!mListening) {
++                            mControl.setOnChangedListener(null);
++                        }
+                         break;
+                     case MSG_VR_MODE_CHANGED:
+                         updateVrMode(msg.arg1 != 0);
+@@ -286,6 +290,24 @@ public class BrightnessController implements ToggleSlider.Listener {
+         mMaximumBacklightForVr = pm.getMaximumScreenBrightnessForVrSetting();
+         mDefaultBacklightForVr = pm.getDefaultScreenBrightnessForVrSetting();
+ 
++        // J3X3G_FAZ5_16_BRIGHTNESS_INIT: initialize slider to current/default brightness
++        // so first boot / first pull-down never renders at 0 before BG_LOOPER finishes.
++        int initialBrightness = mDefaultBacklight;
++        try {
++            initialBrightness = Settings.System.getIntForUser(
++                    mContext.getContentResolver(),
++                    Settings.System.SCREEN_BRIGHTNESS,
++                    mDefaultBacklight,
++                    UserHandle.USER_CURRENT);
++        } catch (Exception e) {
++            initialBrightness = mDefaultBacklight;
++        }
++        mExternalChange = true;
++        mControl.setValue(convertLinearToGamma(
++                initialBrightness, mMinimumBacklight, mMaximumBacklight));
++        mExternalChange = false;
++        mControlValueInitialized = true;
++
+         mAutomaticAvailable = context.getResources().getBoolean(
+                 com.android.internal.R.bool.config_automatic_brightness_available);
+         mDisplayManager = context.getSystemService(DisplayManager.class);
+@@ -331,8 +353,12 @@ public class BrightnessController implements ToggleSlider.Listener {
+             }
+         }
+ 
+-        mBackgroundHandler.post(mStartListeningRunnable);
+         mListening = true;
++        mHandler.removeMessages(MSG_DETACH_LISTENER);
++        // J3X3G_FAZ5_16B_BRIGHTNESS_INSTANT: slider is already initialized to real brightness
++        // in constructor, so attaching listener immediately avoids first-boot BG_LOOPER lag.
++        mControl.setOnChangedListener(this);
++        mBackgroundHandler.postAtFrontOfQueue(mStartListeningRunnable);
+     }
+ 
+     /** Unregister all call backs, both to and from the controller */
+@@ -349,8 +375,10 @@ public class BrightnessController implements ToggleSlider.Listener {
+             }
+         }
+ 
+-        mBackgroundHandler.post(mStopListeningRunnable);
+         mListening = false;
++        mHandler.removeMessages(MSG_ATTACH_LISTENER);
++        mControl.setOnChangedListener(null);
++        mBackgroundHandler.post(mStopListeningRunnable);
+         mControlValueInitialized = false;
+     }
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/LockIcon.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/LockIcon.java
+index 06a2225e..aa705d91 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/LockIcon.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/LockIcon.java
+@@ -119,11 +119,18 @@ public class LockIcon extends KeyguardAffordanceView implements OnUserInfoChange
+                     if (!wasShowing && mKeyguardShowing) {
+                         mKeyguardJustShown = true;
+                     }
++                    // J3X3G_FAZ5_LOCKICON_INSTANT_HIDE
++                    if (!mKeyguardShowing) {
++                        updateIconVisibility();
++                    }
+                     update(force);
+                 }
+ 
+                 @Override
+                 public void onKeyguardFadingAwayChanged() {
++                    if (mKeyguardMonitor.isKeyguardFadingAway()) {
++                        updateIconVisibility();
++                    }
+                     if (!mKeyguardMonitor.isKeyguardFadingAway() && mBlockUpdates) {
+                         mBlockUpdates = false;
+                         update(true /* force */);
+@@ -335,8 +342,11 @@ public class LockIcon extends KeyguardAffordanceView implements OnUserInfoChange
+      */
+     private boolean updateIconVisibility() {
+         boolean onAodNotPulsingOrDocked = mDozing && (!mPulsing || mDocked);
++        boolean keyguardHiddenOrLeaving = !mKeyguardShowing
++                || mKeyguardMonitor.isKeyguardGoingAway()
++                || mKeyguardMonitor.isKeyguardFadingAway();
+         boolean invisible = onAodNotPulsingOrDocked || mWakeAndUnlockRunning
+-                || mShowingLaunchAffordance;
++                || mShowingLaunchAffordance || keyguardHiddenOrLeaving;
+         if (mBypassController.getBypassEnabled() && !mBouncerShowingScrimmed) {
+             if ((mHeadsUpManager.isHeadsUpGoingAway() || mHeadsUpManager.hasPinnedHeadsUp()
+                     || mStatusBarStateController.getState() == StatusBarState.KEYGUARD)
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarKeyguardViewManager.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarKeyguardViewManager.java
+index 5fb8004b..fe0e4434 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarKeyguardViewManager.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarKeyguardViewManager.java
+@@ -109,6 +109,7 @@ public class StatusBarKeyguardViewManager implements RemoteInputController.Callb
+         @Override
+         public void onStartingToHide() {
+             updateStates();
++            updateLockIcon();
+         }
+ 
+         @Override
+@@ -290,14 +291,28 @@ public class StatusBarKeyguardViewManager implements RemoteInputController.Callb
+         if (mLockIconContainer == null) {
+             return;
+         }
++        // J3X3G_FAZ5_LOCKICON_INSTANT_HIDE: hide lock icon immediately on unlock
++        boolean keyguardGoingAway = !mShowing || mKeyguardMonitor.isKeyguardGoingAway()
++                || mKeyguardMonitor.isKeyguardFadingAway();
+         boolean keyguardWithoutQs = mStatusBarStateController.getState() == StatusBarState.KEYGUARD
+                 && !mNotificationPanelView.isQsExpanded();
+-        boolean lockVisible = (mBouncer.isShowing() || keyguardWithoutQs)
+-                && !mBouncer.isAnimatingAway() && !mKeyguardMonitor.isKeyguardFadingAway();
++        boolean lockVisible = !keyguardGoingAway && (mBouncer.isShowing() || keyguardWithoutQs)
++                && !mBouncer.isAnimatingAway();
++
++        if (keyguardGoingAway || mBouncer.isAnimatingAway()) {
++            mLastLockVisible = false;
++            mLockIconContainer.animate().cancel();
++            mLockIconContainer.setAlpha(0f);
++            mLockIconContainer.setVisibility(View.GONE);
++            return;
++        }
+ 
+         if (mLastLockVisible != lockVisible) {
+             mLastLockVisible = lockVisible;
+             if (lockVisible) {
++                if (mLockIcon && !mDozing) {
++                    mLockIconContainer.setVisibility(View.VISIBLE);
++                }
+                 CrossFadeHelper.fadeIn(mLockIconContainer,
+                         AppearAnimationUtils.DEFAULT_APPEAR_DURATION /* duration */,
+                         0 /* delay */);
+@@ -844,8 +859,16 @@ public class StatusBarKeyguardViewManager implements RemoteInputController.Callb
+             updateNavigationBarVisibility(navBarVisible);
+         }
+ 
+-        mLockIconContainer.setVisibility(!mLockIcon || (mLastLockVisible && mDozing)
+-                 ? View.GONE : View.VISIBLE);
++        boolean hideLockIconContainer = !mLockIcon || !showing
++                || mKeyguardMonitor.isKeyguardGoingAway()
++                || mKeyguardMonitor.isKeyguardFadingAway()
++                || (mLastLockVisible && mDozing);
++        if (hideLockIconContainer) {
++            mLockIconContainer.animate().cancel();
++            mLockIconContainer.setVisibility(View.GONE);
++        } else {
++            mLockIconContainer.setVisibility(View.VISIBLE);
++        }
+ 
+         if (bouncerShowing != mLastBouncerShowing || mFirstUpdate) {
+             mStatusBarWindowController.setBouncerShowing(bouncerShowing);
+diff --git a/services/core/java/com/android/server/am/ActivityManagerConstants.java b/services/core/java/com/android/server/am/ActivityManagerConstants.java
+index 7fea5fc6..6ef11f7e 100644
+--- a/services/core/java/com/android/server/am/ActivityManagerConstants.java
++++ b/services/core/java/com/android/server/am/ActivityManagerConstants.java
+@@ -78,7 +78,8 @@ final class ActivityManagerConstants extends ContentObserver {
+     static final String KEY_MEMORY_INFO_THROTTLE_TIME = "memory_info_throttle_time";
+     static final String KEY_TOP_TO_FGS_GRACE_DURATION = "top_to_fgs_grace_duration";
+ 
+-    private static final int DEFAULT_MAX_CACHED_PROCESSES = 32;
++    // J3X3G_FAZ5_26_MAX_CACHED_6: 1.4GB RAM + ro.config.low_ram=false (3 cached + 3 empty)
++    private static final int DEFAULT_MAX_CACHED_PROCESSES = 6;
+     private static final long DEFAULT_BACKGROUND_SETTLE_TIME = 60*1000;
+     private static final long DEFAULT_FGSERVICE_MIN_SHOWN_TIME = 2*1000;
+     private static final long DEFAULT_FGSERVICE_MIN_REPORT_TIME = 3*1000;
+diff --git a/services/core/java/com/android/server/am/ActivityManagerService.java b/services/core/java/com/android/server/am/ActivityManagerService.java
+index 0147cde5..a35a8f87 100644
+--- a/services/core/java/com/android/server/am/ActivityManagerService.java
++++ b/services/core/java/com/android/server/am/ActivityManagerService.java
+@@ -14899,6 +14899,12 @@ public class ActivityManagerService extends IActivityManager.Stub
+         }
+ 
+         final String action = intent.getAction();
++        // J3X3G_FAZ5_22_SUW_FAST_LAUNCHER_LAYOUT: SetupWizard resolves @null launcher_package
++        // to "@0" and sends an ordered background broadcast that queues 30s+ behind BOOT_COMPLETED.
++        if ("com.android.setupwizard.action.LOAD_LAUNCHER_LAYOUT".equals(action)
++                && "@0".equals(intent.getPackage())) {
++            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
++        }
+         BroadcastOptions brOptions = null;
+         if (bOptions != null) {
+             brOptions = new BroadcastOptions(bOptions);
+diff --git a/services/core/java/com/android/server/display/ColorFade.java b/services/core/java/com/android/server/display/ColorFade.java
+index c46fc20b..d27eedbd 100644
+--- a/services/core/java/com/android/server/display/ColorFade.java
++++ b/services/core/java/com/android/server/display/ColorFade.java
+@@ -155,6 +155,18 @@ final class ColorFade {
+         mDisplayWidth = displayInfo.getNaturalWidth();
+         mDisplayHeight = displayInfo.getNaturalHeight();
+ 
++        // J3X3G_FAZ5_COLORFADE_NO_EGL: MODE_FADE only animates a SurfaceControl ColorLayer alpha
++        // in SurfaceFlinger; skip EGL/GL entirely to avoid Mali-400 5.1.1 SIGSEGV in system_server.
++        if (mMode == MODE_FADE) {
++            if (!createSurface()) {
++                dismiss();
++                return false;
++            }
++            mCreatedResources = false;
++            mPrepared = true;
++            return true;
++        }
++
+         // Prepare the surface for drawing.
+         if (!(createSurface() && createEglContext() && createEglSurface() &&
+               captureScreenshotTextureAndSetViewport())) {
+@@ -601,8 +613,12 @@ final class ColorFade {
+ 
+             t.setLayerStack(mSurfaceControl, mDisplayLayerStack);
+             t.setWindowCrop(mSurfaceControl, mDisplayWidth, mDisplayHeight);
+-            mSurface = new Surface();
+-            mSurface.copyFrom(mSurfaceControl);
++            if (mMode == MODE_FADE) {
++                t.setColor(mSurfaceControl, new float[] { 0f, 0f, 0f });
++            } else {
++                mSurface = new Surface();
++                mSurface.copyFrom(mSurfaceControl);
++            }
+ 
+             mSurfaceLayout = new NaturalSurfaceLayout(mDisplayManagerInternal,
+                     mDisplayId, mSurfaceControl);
+@@ -650,7 +666,10 @@ final class ColorFade {
+             mSurfaceLayout.dispose();
+             mSurfaceLayout = null;
+             new Transaction().remove(mSurfaceControl).apply();
+-            mSurface.release();
++            if (mSurface != null) {
++                mSurface.release();
++                mSurface = null;
++            }
+             mSurfaceControl = null;
+             mSurfaceVisible = false;
+             mSurfaceAlpha = 0f;
+diff --git a/services/core/java/com/android/server/display/DisplayPowerController.java b/services/core/java/com/android/server/display/DisplayPowerController.java
+index a9831e68..5b7d6f08 100644
+--- a/services/core/java/com/android/server/display/DisplayPowerController.java
++++ b/services/core/java/com/android/server/display/DisplayPowerController.java
+@@ -101,13 +101,13 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+     // We might want to turn this off if we cannot get a guarantee that the screen
+     // actually turns on and starts showing new content after the call to set the
+     // screen state returns.  Playing the animation can also be somewhat slow.
+-    private static final boolean USE_COLOR_FADE_ON_ANIMATION = false;
++    private static final boolean USE_COLOR_FADE_ON_ANIMATION = true; // J3X3G_FAZ5_SOFT_FADE_IN
+ 
+     // The minimum reduction in brightness when dimmed.
+     private static final int SCREEN_DIM_MINIMUM_REDUCTION = 10;
+ 
+-    private static final int COLOR_FADE_ON_ANIMATION_DURATION_MILLIS = 250;
+-    private static final int COLOR_FADE_OFF_ANIMATION_DURATION_MILLIS = 400;
++    private static final int COLOR_FADE_ON_ANIMATION_DURATION_MILLIS = 300; // J3X3G_FAZ5_SOFT_FADE_IN
++    private static final int COLOR_FADE_OFF_ANIMATION_DURATION_MILLIS = 300; // J3X3G_FAZ5_COLORFADE_NO_EGL
+ 
+     private static final int MSG_UPDATE_POWER_STATE = 1;
+     private static final int MSG_PROXIMITY_SENSOR_DEBOUNCED = 2;
+@@ -515,9 +515,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+             }
+         }
+ 
+-        mColorFadeEnabled = !ActivityManager.isLowRamDeviceStatic();
+-        mColorFadeFadesConfig = resources.getBoolean(
+-                com.android.internal.R.bool.config_animateScreenLights);
++        // J3X3G_FAZ5_COLORFADE_NO_EGL: enable safe 0-EGL ColorLayer fade-out animation
++        mColorFadeEnabled = true;
++        mColorFadeFadesConfig = true;
+ 
+         mDisplayBlanksAfterDozeConfig = resources.getBoolean(
+                 com.android.internal.R.bool.config_displayBlanksAfterDoze);
+@@ -543,14 +543,17 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+ 
+         DisplayWhiteBalanceSettings displayWhiteBalanceSettings = null;
+         DisplayWhiteBalanceController displayWhiteBalanceController = null;
+-        try {
+-            displayWhiteBalanceSettings = new DisplayWhiteBalanceSettings(mContext, mHandler);
+-            displayWhiteBalanceController = DisplayWhiteBalanceFactory.create(mHandler,
+-                    mSensorManager, resources);
+-            displayWhiteBalanceSettings.setCallbacks(this);
+-            displayWhiteBalanceController.setCallbacks(this);
+-        } catch (Exception e) {
+-            Slog.e(TAG, "failed to set up display white-balance: " + e);
++        if (resources.getBoolean(
++                com.android.internal.R.bool.config_displayWhiteBalanceAvailable)) {
++            try {
++                displayWhiteBalanceSettings = new DisplayWhiteBalanceSettings(mContext, mHandler);
++                displayWhiteBalanceController = DisplayWhiteBalanceFactory.create(mHandler,
++                        mSensorManager, resources);
++                displayWhiteBalanceSettings.setCallbacks(this);
++                displayWhiteBalanceController.setCallbacks(this);
++            } catch (Exception e) {
++                Slog.e(TAG, "failed to set up display white-balance: " + e);
++            }
+         }
+         mDisplayWhiteBalanceSettings = displayWhiteBalanceSettings;
+         mDisplayWhiteBalanceController = displayWhiteBalanceController;
+@@ -1343,6 +1346,13 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+             }
+             // If display state changed to on, proceed and stop the color fade and turn screen on.
+             mPendingScreenOff = false;
++            // J3X3G_FAZ5_SOFT_FADE_IN: prevent fade-off/fade-on animator collision
++            if (mColorFadeOffAnimator.isStarted()) {
++                mColorFadeOffAnimator.cancel();
++            }
++            if (mColorFadeOnAnimator.isStarted()) {
++                return;
++            }
+         }
+ 
+         if (mDisplayBlanksAfterDozeConfig
+@@ -1387,6 +1397,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+                         mColorFadeFadesConfig ?
+                                 ColorFade.MODE_FADE :
+                                         ColorFade.MODE_WARM_UP)) {
++                    // J3X3G_FAZ5_SOFT_FADE_IN: start smoothly from current level
++                    mColorFadeOnAnimator.setFloatValues(mPowerState.getColorFadeLevel(), 1.0f);
+                     mColorFadeOnAnimator.start();
+                 } else {
+                     mColorFadeOnAnimator.end();
+diff --git a/services/core/java/com/android/server/power/Notifier.java b/services/core/java/com/android/server/power/Notifier.java
+index 94fc263c..4e0a0c21 100644
+--- a/services/core/java/com/android/server/power/Notifier.java
++++ b/services/core/java/com/android/server/power/Notifier.java
+@@ -29,6 +29,7 @@ import android.media.AudioAttributes;
+ import android.media.AudioManager;
+ import android.media.Ringtone;
+ import android.media.RingtoneManager;
++import android.media.SoundPool;
+ import android.metrics.LogMaker;
+ import android.net.Uri;
+ import android.os.BatteryStats;
+@@ -114,6 +115,11 @@ public class Notifier {
+             .build();
+ 
+     private final Object mLock = new Object();
++    /* J3X3G_FAST_USB_SOUND: SoundPool cache for instant plug/unplug audio */
++    private SoundPool mChargingSoundPool;
++    private int mChargingSoundId;
++    private boolean mChargingSoundLoaded;
++    private String mLoadedChargingSoundPath;
+ 
+     private final Context mContext;
+     private final IBatteryStats mBatteryStats;
+@@ -819,6 +825,34 @@ public class Notifier {
+         final String soundPath = LineageSettings.Global.getString(mContext.getContentResolver(),
+                 LineageSettings.Global.POWER_NOTIFICATIONS_RINGTONE);
+         if (isChargingFeedbackEnabled(userId) && soundPath != null && !soundPath.equals("silent")) {
++            /* J3X3G_FAST_USB_SOUND: avoid ~600ms MediaPlayer cold-start on unplug */
++            if (soundPath.startsWith("/")) {
++                if (mChargingSoundPool != null && mChargingSoundLoaded
++                        && soundPath.equals(mLoadedChargingSoundPath) && mChargingSoundId != 0) {
++                    mChargingSoundPool.play(mChargingSoundId, 1.0f, 1.0f, 1, 0, 1.0f);
++                    return;
++                }
++                if (mChargingSoundPool == null || !soundPath.equals(mLoadedChargingSoundPath)) {
++                    if (mChargingSoundPool != null) {
++                        mChargingSoundPool.release();
++                    }
++                    mChargingSoundLoaded = false;
++                    mLoadedChargingSoundPath = soundPath;
++                    mChargingSoundPool = new SoundPool.Builder()
++                            .setMaxStreams(1)
++                            .setAudioAttributes(new AudioAttributes.Builder()
++                                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
++                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
++                                    .build())
++                            .build();
++                    mChargingSoundPool.setOnLoadCompleteListener((sp, sampleId, status) -> {
++                        if (status == 0 && sampleId == mChargingSoundId) {
++                            mChargingSoundLoaded = true;
++                        }
++                    });
++                    mChargingSoundId = mChargingSoundPool.load(soundPath, 1);
++                }
++            }
+             Uri soundUri = Uri.parse(soundPath);
+             if (soundUri != null) {
+                 if (!soundUri.isAbsolute()) {
+diff --git a/services/core/java/com/android/server/webkit/SystemImpl.java b/services/core/java/com/android/server/webkit/SystemImpl.java
+index a4939c1d..da1d02fb 100644
+--- a/services/core/java/com/android/server/webkit/SystemImpl.java
++++ b/services/core/java/com/android/server/webkit/SystemImpl.java
+@@ -26,6 +26,7 @@ import android.content.pm.UserInfo;
+ import android.content.res.XmlResourceParser;
+ import android.os.Build;
+ import android.os.RemoteException;
++import android.os.SystemProperties;
+ import android.os.UserHandle;
+ import android.os.UserManager;
+ import android.provider.Settings;
+@@ -274,8 +275,13 @@ public class SystemImpl implements SystemInterface {
+     public boolean isMultiProcessDefaultEnabled() {
+         // Multiprocess is enabled for all 64-bit devices, since the ability to run the renderer
+         // process in 32-bit when it's a separate process typically results in a net memory saving.
+-        // Multiprocess is also enabled for 32-bit devices unless they report they are "low ram".
+-        return Build.SUPPORTED_64_BIT_ABIS.length > 0 || !ActivityManager.isLowRamDeviceStatic();
++        // J3X3G_FAZ5_27_WEBVIEW_INPROCESS: allow 32-bit devices to default to in-process WebView
++        // via persist.sys.webview_multiprocess=false without setting ro.config.low_ram=true.
++        if (Build.SUPPORTED_64_BIT_ABIS.length > 0) {
++            return true;
++        }
++        return !ActivityManager.isLowRamDeviceStatic()
++                && SystemProperties.getBoolean("persist.sys.webview_multiprocess", true);
+     }
+ 
+     // flags declaring we want extra info from the package manager for webview providers
+diff --git a/services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionManagerService.java b/services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionManagerService.java
+index 0b1c07b9..29d843e8 100644
+--- a/services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionManagerService.java
++++ b/services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionManagerService.java
+@@ -52,6 +52,7 @@ import android.os.Parcel;
+ import android.os.RemoteCallback;
+ import android.os.RemoteCallbackList;
+ import android.os.RemoteException;
++import android.os.SystemProperties;
+ import android.os.Trace;
+ import android.os.UserHandle;
+ import android.os.UserManager;
+@@ -392,6 +393,11 @@ public class VoiceInteractionManagerService extends SystemService {
+         }
+ 
+         private boolean shouldEnableService(Context context) {
++            /* J3X3G_FAZ5_15B_NO_BG_VOICE_INTERACTION: prevent continuous 16kHz SW mic
++             * capture on SC8830 (no DSP hotword); preserves manual RecognitionService. */
++            if (SystemProperties.getBoolean("persist.sys.disable_voice_interaction", false)) {
++                return false;
++            }
+             // VoiceInteractionService should not be enabled on devices that have not declared the
+             // recognition feature (including low-ram devices where notLowRam="true" takes effect),
+             // unless the device's configuration has explicitly set the config flag for a fixed
+@@ -450,8 +456,10 @@ public class VoiceInteractionManagerService extends SystemService {
+ 
+         void switchImplementationIfNeededNoTracingLocked(boolean force) {
+             if (!mSafeMode) {
+-                String curService = Settings.Secure.getStringForUser(
+-                        mResolver, Settings.Secure.VOICE_INTERACTION_SERVICE, mCurUser);
++                String curService = mEnableService
++                        ? Settings.Secure.getStringForUser(
++                                mResolver, Settings.Secure.VOICE_INTERACTION_SERVICE, mCurUser)
++                        : "";
+                 ComponentName serviceComponent = null;
+                 ServiceInfo serviceInfo = null;
+                 if (curService != null && !curService.isEmpty()) {
+@@ -1342,7 +1350,7 @@ public class VoiceInteractionManagerService extends SystemService {
+                 List<String> roleHolders = mRm.getRoleHoldersAsUser(roleName, user);
+ 
+                 int userId = user.getIdentifier();
+-                if (roleHolders.isEmpty()) {
++                if (!mEnableService || roleHolders.isEmpty()) {
+                     Settings.Secure.putStringForUser(getContext().getContentResolver(),
+                             Settings.Secure.ASSISTANT, "", userId);
+                     Settings.Secure.putStringForUser(getContext().getContentResolver(),

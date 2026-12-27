@@ -1,0 +1,110 @@
+diff --git a/libc/include/bits/fcntl.h b/libc/include/bits/fcntl.h
+index 597aa6e..09f5838 100644
+--- a/libc/include/bits/fcntl.h
++++ b/libc/include/bits/fcntl.h
+@@ -46,3 +46,11 @@ __BEGIN_DECLS
+ int fcntl(int __fd, int __cmd, ...);
+ 
+ __END_DECLS
++
++/* Android 10 Bionic fortify/fcntl.h compatibility */
++#ifndef __O_TMPFILE
++#define __O_TMPFILE 020000000
++#endif
++#ifndef O_TMPFILE
++#define O_TMPFILE (__O_TMPFILE | O_DIRECTORY)
++#endif
+diff --git a/libc/include/fcntl.h b/libc/include/fcntl.h
+index 1c5d64c..2ac24f1 100644
+--- a/libc/include/fcntl.h
++++ b/libc/include/fcntl.h
+@@ -97,4 +97,12 @@ int sync_file_range(int __fd, off64_t __offset, off64_t __length, unsigned int _
+ 
+ __END_DECLS
+ 
++
++/* Android 10 Bionic fortify/fcntl.h compatibility */
++#ifndef __O_TMPFILE
++#define __O_TMPFILE 020000000
++#endif
++#ifndef O_TMPFILE
++#define O_TMPFILE (__O_TMPFILE | O_DIRECTORY)
++#endif
+ #endif
+diff --git a/libc/include/sys/fcntl.h b/libc/include/sys/fcntl.h
+index 35e677a..4cdb1cd 100644
+--- a/libc/include/sys/fcntl.h
++++ b/libc/include/sys/fcntl.h
+@@ -8,3 +8,11 @@
+  */
+ 
+ #include <fcntl.h>
++
++/* Android 10 Bionic fortify/fcntl.h compatibility */
++#ifndef __O_TMPFILE
++#define __O_TMPFILE 020000000
++#endif
++#ifndef O_TMPFILE
++#define O_TMPFILE (__O_TMPFILE | O_DIRECTORY)
++#endif
+diff --git a/linker/linker.cpp b/linker/linker.cpp
+index 7c091f3..fea9604 100644
+--- a/linker/linker.cpp
++++ b/linker/linker.cpp
+@@ -376,7 +376,7 @@ static void parse_LD_LIBRARY_PATH(const char* path) {
+   g_default_namespace.set_ld_library_paths(std::move(ld_libary_paths));
+ }
+ 
+-static bool realpath_fd(int fd, std::string* realpath) {
++static bool realpath_fd(int fd, std::string* resolved_path, const char* fallback_path = nullptr) {
+   // proc_self_fd needs to be large enough to hold "/proc/self/fd/" plus an
+   // integer, plus the NULL terminator.
+   char proc_self_fd[32];
+@@ -387,13 +387,19 @@ static bool realpath_fd(int fd, std::string* realpath) {
+   async_safe_format_buffer(proc_self_fd, sizeof(proc_self_fd), "/proc/self/fd/%d", fd);
+   auto length = readlink(proc_self_fd, buf, sizeof(buf));
+   if (length == -1) {
++    // J3X3G_FAZ5_16_LINKER_REALPATH_FALLBACK: on Linux 3.10 non-dumpable capability daemons
++    // (e.g. surfaceflinger with CAP_SYS_NICE), /proc/self/fd is root:root 0500 (EACCES).
++    if (errno == EACCES && fallback_path != nullptr && ::realpath(fallback_path, buf) != nullptr) {
++      resolved_path->assign(buf);
++      return true;
++    }
+     if (!is_first_stage_init()) {
+       PRINT("readlink(\"%s\") failed: %s [fd=%d]", proc_self_fd, strerror(errno), fd);
+     }
+     return false;
+   }
+ 
+-  realpath->assign(buf, length);
++  resolved_path->assign(buf, length);
+   return true;
+ }
+ 
+@@ -1006,7 +1012,7 @@ static int open_library_in_zipfile(ZipArchiveCache* zip_archive_cache,
+ 
+   *file_offset = entry.offset;
+ 
+-  if (realpath_fd(fd, realpath)) {
++  if (realpath_fd(fd, realpath, normalized_path.c_str())) {
+     *realpath += separator;
+   } else {
+     if (!is_first_stage_init()) {
+@@ -1041,7 +1047,7 @@ static int open_library_at_path(ZipArchiveCache* zip_archive_cache,
+     fd = TEMP_FAILURE_RETRY(open(path, O_RDONLY | O_CLOEXEC));
+     if (fd != -1) {
+       *file_offset = 0;
+-      if (!realpath_fd(fd, realpath)) {
++      if (!realpath_fd(fd, realpath, path)) {
+         if (!is_first_stage_init()) {
+           PRINT("warning: unable to get realpath for the library \"%s\". Will use given path.",
+                 path);
+@@ -1091,7 +1097,7 @@ static int open_library(android_namespace_t* ns,
+       fd = TEMP_FAILURE_RETRY(open(name, O_RDONLY | O_CLOEXEC));
+       if (fd != -1) {
+         *file_offset = 0;
+-        if (!realpath_fd(fd, realpath)) {
++        if (!realpath_fd(fd, realpath, name)) {
+           if (!is_first_stage_init()) {
+             PRINT("warning: unable to get realpath for the library \"%s\". Will use given path.",
+                   name);

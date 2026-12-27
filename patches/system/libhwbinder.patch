@@ -1,0 +1,17 @@
+diff --git a/ProcessState.cpp b/ProcessState.cpp
+index 8a8b7cc..4d0c7a9 100644
+--- a/ProcessState.cpp
++++ b/ProcessState.cpp
+@@ -175,7 +175,11 @@ bool ProcessState::becomeContextManager(context_check_func checkFunc, void* user
+ 
+         // fallback to original method
+         if (result != 0) {
+-            android_errorWriteLog(0x534e4554, "121035042");
++            static bool logged_121035042 = false;
++            if (!logged_121035042) {
++                logged_121035042 = true;
++                android_errorWriteLog(0x534e4554, "121035042");
++            }
+ 
+             int dummy = 0;
+             result = ioctl(mDriverFD, BINDER_SET_CONTEXT_MGR, &dummy);

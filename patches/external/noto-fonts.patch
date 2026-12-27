@@ -1,0 +1,12 @@
+diff --git a/fonts.mk b/fonts.mk
+index fee43e2..160e820 100644
+--- a/fonts.mk
++++ b/fonts.mk
+@@ -205,7 +205,6 @@ PRODUCT_PACKAGES := \
+     NotoSerifArmenian-Regular.otf \
+     NotoSerifBengali-Bold.ttf \
+     NotoSerifBengali-Regular.ttf \
+-    NotoSerifCJK-Regular.ttc \
+     NotoSerifDevanagari-Bold.ttf \
+     NotoSerifDevanagari-Regular.ttf \
+     NotoSerifEthiopic-Bold.otf \

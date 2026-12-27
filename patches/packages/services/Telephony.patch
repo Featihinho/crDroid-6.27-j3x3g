@@ -1,0 +1,47 @@
+diff --git a/src/com/android/phone/CarrierConfigLoader.java b/src/com/android/phone/CarrierConfigLoader.java
+index eeed23c..28bb855 100644
+--- a/src/com/android/phone/CarrierConfigLoader.java
++++ b/src/com/android/phone/CarrierConfigLoader.java
+@@ -922,6 +922,24 @@ public class CarrierConfigLoader extends ICarrierConfigLoader.Stub {
+         mHandler.sendMessage(mHandler.obtainMessage(EVENT_DO_FETCH_DEFAULT, phoneId, -1));
+     }
+ 
++    // J3X3G_FAZ4_CARRIER_3G_ONLY: SM-J320H hardware is 3G WCDMA only (no LTE/VoLTE/VoWiFi)
++    private PersistableBundle applyJ3x3g3gOnlyDefaults(PersistableBundle b) {
++        if (b == null) return null;
++        if (!mContext.getResources().getBoolean(com.android.phone.R.bool.config_enabled_lte)) {
++            b.putBoolean(CarrierConfigManager.KEY_LTE_ENABLED_BOOL, false);
++            b.putBoolean(CarrierConfigManager.KEY_WORLD_PHONE_BOOL, false);
++            b.putBoolean(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, false);
++            b.putBoolean(CarrierConfigManager.KEY_CARRIER_VT_AVAILABLE_BOOL, false);
++            b.putBoolean(CarrierConfigManager.KEY_CARRIER_WFC_IMS_AVAILABLE_BOOL, false);
++            b.putBoolean(CarrierConfigManager.KEY_EDITABLE_ENHANCED_4G_LTE_BOOL, false);
++            b.putBoolean(CarrierConfigManager.KEY_HIDE_ENHANCED_4G_LTE_BOOL, true);
++            b.putBoolean(CarrierConfigManager.KEY_ENHANCED_4G_LTE_ON_BY_DEFAULT_BOOL, false);
++            b.putBoolean(CarrierConfigManager.KEY_SHOW_4G_FOR_LTE_DATA_ICON_BOOL, false);
++            b.putBoolean(CarrierConfigManager.KEY_HIDE_LTE_PLUS_DATA_ICON_BOOL, true);
++        }
++        return b;
++    }
++
+     @Override
+     public @NonNull PersistableBundle getConfigForSubId(int subId, String callingPackage) {
+         if (!TelephonyPermissions.checkCallingOrSelfReadPhoneState(
+@@ -948,7 +966,7 @@ public class CarrierConfigLoader extends ICarrierConfigLoader.Stub {
+                 retConfig.putBoolean(CarrierConfigManager.KEY_CARRIER_CONFIG_APPLIED_BOOL, true);
+             }
+         }
+-        return retConfig;
++        return applyJ3x3g3gOnlyDefaults(retConfig);
+     }
+ 
+     @Override
+@@ -1035,7 +1053,7 @@ public class CarrierConfigLoader extends ICarrierConfigLoader.Stub {
+         for (int i = 0; i < TelephonyManager.getDefault().getPhoneCount(); i++) {
+             pw.println("Phone Id = " + i);
+             // display default values in CarrierConfigManager
+-            printConfig(CarrierConfigManager.getDefaultConfig(), pw,
++            printConfig(applyJ3x3g3gOnlyDefaults(CarrierConfigManager.getDefaultConfig()), pw,
+                     "Default Values from CarrierConfigManager");
+             pw.println("");
+             // display ConfigFromDefaultApp

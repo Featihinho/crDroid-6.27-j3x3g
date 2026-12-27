@@ -1,0 +1,212 @@
+diff --git a/res/xml/crdroid_settings_statusbar.xml b/res/xml/crdroid_settings_statusbar.xml
+index 057b4bf..b9fc19c 100644
+--- a/res/xml/crdroid_settings_statusbar.xml
++++ b/res/xml/crdroid_settings_statusbar.xml
+@@ -148,7 +148,7 @@
+             android:icon="@drawable/ic_vowifi"
+             android:title="@string/volte_vowifi_override_title"
+             android:summary="@string/volte_vowifi_override_summary"
+-            android:defaultValue="true"/>
++            android:defaultValue="false"/>
+ 
+         <!--<cyanogenmod.preference.CMSystemSettingSwitchPreference
+             android:key="status_bar_notif_count"
+diff --git a/src/com/crdroid/settings/crDroidSettingsLayout.java b/src/com/crdroid/settings/crDroidSettingsLayout.java
+index 296cad2..6cb250f 100644
+--- a/src/com/crdroid/settings/crDroidSettingsLayout.java
++++ b/src/com/crdroid/settings/crDroidSettingsLayout.java
+@@ -41,7 +41,7 @@ import com.android.internal.logging.nano.MetricsProto;
+ import com.android.settings.SettingsPreferenceFragment;
+ 
+ import com.crdroid.settings.R;
+-import com.crdroid.settings.fragments.About;
++// J3X3G_FAZ5_HIDE_ABOUT_CRDROID: About tab removed
+ import com.crdroid.settings.fragments.Buttons;
+ import com.crdroid.settings.fragments.LockScreen;
+ import com.crdroid.settings.fragments.Miscellaneous;
+@@ -182,7 +182,6 @@ public class crDroidSettingsLayout extends SettingsPreferenceFragment {
+             frags[6] = new Notifications();
+             frags[7] = new Sound();
+             frags[8] = new Miscellaneous();
+-            frags[9] = new About();
+         }
+ 
+         @Override
+@@ -215,8 +214,7 @@ public class crDroidSettingsLayout extends SettingsPreferenceFragment {
+             getString(R.string.ui_title),
+             getString(R.string.notifications_title),
+             getString(R.string.sound_title),
+-            getString(R.string.misc_title),
+-            getString(R.string.about_crdroid)
++            getString(R.string.misc_title)
+         };
+         return titleString;
+     }
+diff --git a/src/com/crdroid/settings/fragments/About.java b/src/com/crdroid/settings/fragments/About.java
+index 952d312..7be34be 100644
+--- a/src/com/crdroid/settings/fragments/About.java
++++ b/src/com/crdroid/settings/fragments/About.java
+@@ -116,13 +116,8 @@ public class About extends SettingsPreferenceFragment implements Indexable {
+                 @Override
+                 public List<SearchIndexableResource> getXmlResourcesToIndex(Context context,
+                         boolean enabled) {
+-                    ArrayList<SearchIndexableResource> result =
+-                            new ArrayList<SearchIndexableResource>();
+-                    SearchIndexableResource sir = new SearchIndexableResource(context);
+-                    sir.xmlResId = R.xml.crdroid_settings_about;
+-                    result.add(sir);
+-
+-                    return result;
++                    // J3X3G_FAZ5_HIDE_ABOUT_CRDROID: excluded from Settings search
++                    return new ArrayList<SearchIndexableResource>();
+                 }
+             };
+ }
+diff --git a/src/com/crdroid/settings/fragments/QuickSettings.java b/src/com/crdroid/settings/fragments/QuickSettings.java
+index 2d173d6..60a0c76 100644
+--- a/src/com/crdroid/settings/fragments/QuickSettings.java
++++ b/src/com/crdroid/settings/fragments/QuickSettings.java
+@@ -62,6 +62,7 @@ public class QuickSettings extends SettingsPreferenceFragment implements Indexab
+     private static final String KEY_ROW_PORTRAIT = "qs_rows_portrait";
+     private static final String KEY_COL_LANDSCAPE = "qs_columns_landscape";
+     private static final String KEY_ROW_LANDSCAPE = "qs_rows_landscape";
++    private static final String KEY_QS_SHOW_AUTO_BRIGHTNESS = "qs_show_auto_brightness";
+ 
+     CustomSeekBarPreference mColPortrait;
+     CustomSeekBarPreference mRowPortrait;
+@@ -114,7 +115,16 @@ public class QuickSettings extends SettingsPreferenceFragment implements Indexab
+         mColPortrait.setValue(mColPortraitVal);
+         mRowPortrait.setValue(mRowPortraitVal);
+         mColLandscape.setValue(mColLandscapeVal);
+-        mRowLandscape.setValue(mRowLandscapeVal);        
++        mRowLandscape.setValue(mRowLandscapeVal);
++
++        // J3X3G_FAZ4_HIDE_QS_AUTO_BRIGHTNESS: hide auto-brightness toggle when no light sensor
++        if (!ctx.getResources().getBoolean(
++                com.android.internal.R.bool.config_automatic_brightness_available)) {
++            Preference autoBr = findPreference(KEY_QS_SHOW_AUTO_BRIGHTNESS);
++            if (autoBr != null && autoBr.getParent() != null) {
++                autoBr.getParent().removePreference(autoBr);
++            }
++        }
+     }
+ 
+     @Override
+@@ -143,8 +153,10 @@ public class QuickSettings extends SettingsPreferenceFragment implements Indexab
+ 
+         LineageSettings.Secure.putIntForUser(resolver,
+                 LineageSettings.Secure.QS_SHOW_BRIGHTNESS_SLIDER, 1, UserHandle.USER_CURRENT);
++        boolean hasAutoBrightness = mContext.getResources().getBoolean(
++                com.android.internal.R.bool.config_automatic_brightness_available);
+         LineageSettings.Secure.putIntForUser(resolver,
+-                LineageSettings.Secure.QS_SHOW_AUTO_BRIGHTNESS, 1, UserHandle.USER_CURRENT);
++                LineageSettings.Secure.QS_SHOW_AUTO_BRIGHTNESS, hasAutoBrightness ? 1 : 0, UserHandle.USER_CURRENT);
+         Settings.Secure.putIntForUser(resolver,
+                 Settings.Secure.QUICK_SETTINGS_VIBRATE, 0, UserHandle.USER_CURRENT);
+         Settings.System.putIntForUser(resolver,
+@@ -197,5 +209,15 @@ public class QuickSettings extends SettingsPreferenceFragment implements Indexab
+ 
+                     return result;
+                 }
++
++                @Override
++                public List<String> getNonIndexableKeys(Context context) {
++                    List<String> keys = super.getNonIndexableKeys(context);
++                    if (!context.getResources().getBoolean(
++                            com.android.internal.R.bool.config_automatic_brightness_available)) {
++                        keys.add(KEY_QS_SHOW_AUTO_BRIGHTNESS);
++                    }
++                    return keys;
++                }
+             };
+ }
+diff --git a/src/com/crdroid/settings/fragments/StatusBar.java b/src/com/crdroid/settings/fragments/StatusBar.java
+index b6127c2..193adad 100644
+--- a/src/com/crdroid/settings/fragments/StatusBar.java
++++ b/src/com/crdroid/settings/fragments/StatusBar.java
+@@ -114,6 +114,19 @@ public class StatusBar extends SettingsPreferenceFragment implements
+         mVolteIconStyle = (SystemSettingSeekBarPreference) findPreference(KEY_VOLTE_ICON_STYLE);
+         mVowifiIconStyle = (SystemSettingSeekBarPreference) findPreference(KEY_VOWIFI_ICON_STYLE);
+         mOverride = (SwitchPreference) findPreference(KEY_VOLTE_VOWIFI_OVERRIDE);
++        // J3X3G_FAZ3_3G_ONLY_HIDE_4G_VOLTE: SM-J320H is 3G-only (no 4G/LTE/VoLTE/VoWiFi)
++        if (mShowFourg != null && mShowFourg.getParent() != null) {
++            mShowFourg.getParent().removePreference(mShowFourg);
++        }
++        if (mVolteIconStyle != null && mVolteIconStyle.getParent() != null) {
++            mVolteIconStyle.getParent().removePreference(mVolteIconStyle);
++        }
++        if (mVowifiIconStyle != null && mVowifiIconStyle.getParent() != null) {
++            mVowifiIconStyle.getParent().removePreference(mVowifiIconStyle);
++        }
++        if (mOverride != null && mOverride.getParent() != null) {
++            mOverride.getParent().removePreference(mOverride);
++        }
+ 
+         if (!TelephonyUtils.isVoiceCapable(getActivity())) {
+             prefScreen.removePreference(mDataDisabled);
+@@ -163,7 +176,7 @@ public class StatusBar extends SettingsPreferenceFragment implements
+         Settings.System.putIntForUser(resolver,
+                 Settings.System.VOLTE_ICON_STYLE, 0, UserHandle.USER_CURRENT);
+         Settings.System.putIntForUser(resolver,
+-                Settings.System.VOLTE_VOWIFI_OVERRIDE, 1, UserHandle.USER_CURRENT);
++                Settings.System.VOLTE_VOWIFI_OVERRIDE, 0, UserHandle.USER_CURRENT);
+         Settings.System.putIntForUser(resolver,
+                 Settings.System.VOWIFI_ICON_STYLE, 0, UserHandle.USER_CURRENT);
+         Settings.System.putIntForUser(resolver,
+@@ -206,6 +219,12 @@ public class StatusBar extends SettingsPreferenceFragment implements
+                 public List<String> getNonIndexableKeys(Context context) {
+                     List<String> keys = super.getNonIndexableKeys(context);
+ 
++                    // J3X3G_FAZ3_3G_ONLY_NONINDEX: hide 4G/VoLTE/VoWiFi from Settings search
++                    keys.add(KEY_SHOW_FOURG);
++                    keys.add(KEY_VOLTE_ICON_STYLE);
++                    keys.add(KEY_VOWIFI_ICON_STYLE);
++                    keys.add(KEY_VOLTE_VOWIFI_OVERRIDE);
++
+                     if (!TelephonyUtils.isVoiceCapable(context)) {
+                         keys.add(KEY_SHOW_DATA_DISABLED);
+                         keys.add(KEY_SHOW_FOURG);
+diff --git a/src/com/crdroid/settings/fragments/UserInterface.java b/src/com/crdroid/settings/fragments/UserInterface.java
+index 513239b..a1d9334 100644
+--- a/src/com/crdroid/settings/fragments/UserInterface.java
++++ b/src/com/crdroid/settings/fragments/UserInterface.java
+@@ -29,6 +29,7 @@ import android.os.SystemProperties;
+ import android.os.UserHandle;
+ import android.provider.SearchIndexableResource;
+ import android.provider.Settings;
++import android.text.TextUtils;
+ 
+ import androidx.preference.ListPreference;
+ import androidx.preference.Preference;
+@@ -59,6 +60,7 @@ public class UserInterface extends SettingsPreferenceFragment implements Indexab
+ 
+     private static final String SMART_PIXELS = "smart_pixels";
+     private static final String DISPLAY_CUTOUT = "cutout_settings";
++    private static final String DOZE_FRAGMENT = "doze_fragment";
+ 
+     private Preference mSmartPixels;
+     private Preference mDisplayCutout;
+@@ -82,6 +84,12 @@ public class UserInterface extends SettingsPreferenceFragment implements Indexab
+         mDisplayCutout = (Preference) prefScreen.findPreference(DISPLAY_CUTOUT);
+         if (!DeviceUtils.hasNotch(mContext) || DeviceUtils.hasCustomCutout(mContext))
+             prefScreen.removePreference(mDisplayCutout);
++
++        // J3X3G_FAZ4_HIDE_DOZE_WHEN_UNSUPPORTED: hide Ambient Display when config_dozeComponent is empty
++        Preference dozePref = prefScreen.findPreference(DOZE_FRAGMENT);
++        String dozeComp = res.getString(com.android.internal.R.string.config_dozeComponent);
++        if (dozePref != null && TextUtils.isEmpty(dozeComp))
++            prefScreen.removePreference(dozePref);
+     }
+ 
+     public static void reset(Context mContext) {
+@@ -129,6 +137,10 @@ public class UserInterface extends SettingsPreferenceFragment implements Indexab
+                     if (!DeviceUtils.hasNotch(context) || DeviceUtils.hasCustomCutout(context))
+                         keys.add(DISPLAY_CUTOUT);
+ 
++                    String dozeComp = res.getString(com.android.internal.R.string.config_dozeComponent);
++                    if (TextUtils.isEmpty(dozeComp))
++                        keys.add(DOZE_FRAGMENT);
++
+                     boolean mSmartPixelsSupported = res.getBoolean(
+                             com.android.internal.R.bool.config_supportSmartPixels);
+                     if (!mSmartPixelsSupported)
