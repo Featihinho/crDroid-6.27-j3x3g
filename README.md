@@ -6,7 +6,6 @@
   <p>
     <img src="https://img.shields.io/badge/Android-10_(Q)-43A047?style=for-the-badge&logo=android&logoColor=white" alt="Android 10" />
     <img src="https://img.shields.io/badge/Kernel-Linux_3.10.65-43A047?style=for-the-badge&logo=linux&logoColor=white" alt="Linux 3.10.65" />
-    <img src="https://img.shields.io/badge/SELinux-Enforcing-43A047?style=for-the-badge&logo=linux&logoColor=white" alt="SELinux Enforcing" />
   </p>
 </div>
 
@@ -53,5 +52,3 @@ source build/envsetup.sh
 lunch lineage_j3x3g-userdebug
 mka bacon
 ```
-
-> **Note:** Prebuilt release builds include lean MindTheGapps 10.0 ARM via `vendor/mindthegapps/mindthegapps.mk` (`inherit-product-if-exists`). That directory is optional when building vanilla from source.
