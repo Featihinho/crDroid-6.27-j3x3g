@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://i.imgur.com/BE3pE0l.png" alt="crDroid Logo" width="320" />
+  <img src="https://i.imgur.com/BE3pE0l.png" alt="crDroid Logo" width="512" />
   <h1>crDroid v6.27</h1>
   <p><strong>Samsung Galaxy J3 (2016) — SM-J320H (<code>j3x3g</code>)</strong></p>
 
