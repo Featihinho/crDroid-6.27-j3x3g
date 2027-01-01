@@ -2,9 +2,9 @@
 <manifest>
   <remote name="reqorb" fetch="https://github.com/" />
 
-  <project name="ReQoRB/android_kernel_samsung_j3x3g" path="kernel/samsung/j3x3g" remote="reqorb" revision="crDroid-6.27" />
-  <project name="ReQoRB/android_device_samsung_j3x3g" path="device/samsung/j3x3g" remote="reqorb" revision="crDroid-6.27" />
-  <project name="ReQoRB/android_device_samsung_sharkls-common" path="device/samsung/sharkls-common" remote="reqorb" revision="crDroid-6.27" />
-  <project name="ReQoRB/android_vendor_samsung_j3x3g" path="vendor/samsung/j3x3g" remote="reqorb" revision="crDroid-6.27" />
-  <project name="ReQoRB/android_vendor_sprd" path="vendor/sprd" remote="reqorb" revision="crDroid-6.27" />
+  <project name="Featihinho/android_kernel_samsung_j3x3g" path="kernel/samsung/j3x3g" remote="reqorb" revision="crDroid-6.27" />
+  <project name="Featihinho/android_device_samsung_j3x3g" path="device/samsung/j3x3g" remote="reqorb" revision="crDroid-6.27" />
+  <project name="Featihinho/android_device_samsung_sharkls-common" path="device/samsung/sharkls-common" remote="reqorb" revision="crDroid-6.27" />
+  <project name="Featihinho/android_vendor_samsung_j3x3g" path="vendor/samsung/j3x3g" remote="reqorb" revision="crDroid-6.27" />
+  <project name="Featihinho/android_vendor_sprd" path="vendor/sprd" remote="reqorb" revision="crDroid-6.27" />
 </manifest>
