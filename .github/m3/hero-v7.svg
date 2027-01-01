@@ -11,15 +11,15 @@
   <rect x="122" y="108" width="102" height="26" rx="13" fill="#1A3533" />
   <text x="173" y="125" fill="#78DEC8" font-family="'GoogleSansM3', 'Google Sans', 'Product Sans', sans-serif" font-size="12" font-weight="500" text-anchor="middle">Linux 3.10.65</text>
 
-  <rect x="230" y="108" width="87" height="26" rx="13" fill="#2C361A" />
-  <text x="273.5" y="125" fill="#C2E87A" font-family="'GoogleSansM3', 'Google Sans', 'Product Sans', sans-serif" font-size="12" font-weight="500" text-anchor="middle">SM-J320H</text>
+  <rect x="230" y="108" width="87" height="26" rx="13" fill="#3F263C" />
+  <text x="273.5" y="125" fill="#F2B8E0" font-family="'GoogleSansM3', 'Google Sans', 'Product Sans', sans-serif" font-size="12" font-weight="500" text-anchor="middle">SM-J320H</text>
 
-  <circle cx="552" cy="113" r="10.5" fill="#212E22" />
-  <circle cx="532" cy="91" r="5.5" fill="#B6E8B8" opacity="0.85" />
-  <g transform="translate(540, 51) scale(0.33)">
+  <circle cx="552" cy="114" r="11" fill="#212E22" />
+  <circle cx="530" cy="92" r="5.5" fill="#B6E8B8" opacity="0.85" />
+  <g transform="translate(538, 50) scale(0.34)">
     <path d="M 26.5 0 C 26.5 10, 29.5 17.9, 23.7 23.7 C 17.9 29.5, 10 26.5, 0 26.5 C -10 26.5, -17.9 29.5, -23.7 23.7 C -29.5 17.9, -26.5 10, -26.5 0 C -26.5 -10, -29.5 -17.9, -23.7 -23.7 C -17.9 -29.5, -10 -26.5, 0 -26.5 C 10 -26.5, 17.9 -29.5, 23.7 -23.7 C 29.5 -17.9, 26.5 -10, 26.5 0 Z" fill="#8CD4A4" />
   </g>
-  <path d="M654 33 Q654 39 660 39 Q654 39 654 45 Q654 39 648 39 Q654 39 654 33 Z" fill="#459348" opacity="0.85" />
+  <path d="M654 36 Q654 42 660 42 Q654 42 654 48 Q654 42 648 42 Q654 42 654 36 Z" fill="#459348" opacity="0.85" />
 
   <g transform="translate(604, 79) scale(1.06)">
     <path d="M 39.2 0 C 39.2 4.8, 32.1 8.4, 30.3 12.6 C 28.5 16.8, 31.1 24.3, 27.7 27.7 C 24.3 31.1, 16.8 28.5, 12.6 30.3 C 8.4 32.1, 4.8 39.2, 0 39.2 C -4.8 39.2, -8.4 32.1, -12.6 30.3 C -16.8 28.5, -24.3 31.1, -27.7 27.7 C -31.1 24.3, -28.5 16.8, -30.3 12.6 C -32.1 8.4, -39.2 4.8, -39.2 0 C -39.2 -4.8, -32.1 -8.4, -30.3 -12.6 C -28.5 -16.8, -31.1 -24.3, -27.7 -27.7 C -24.3 -31.1, -16.8 -28.5, -12.6 -30.3 C -8.4 -32.1, -4.8 -39.2, 0 -39.2 C 4.8 -39.2, 8.4 -32.1, 12.6 -30.3 C 16.8 -28.5, 24.3 -31.1, 27.7 -27.7 C 31.1 -24.3, 28.5 -16.8, 30.3 -12.6 C 32.1 -8.4, 39.2 -4.8, 39.2 0 Z" fill="#1F3320" />
